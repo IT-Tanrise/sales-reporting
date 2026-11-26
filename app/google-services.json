@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "543289596322",
+    "firebase_url": "https://reporting-sales-4c282-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "reporting-sales-4c282",
+    "storage_bucket": "reporting-sales-4c282.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:543289596322:android:8f40d4b98131195e947afb",
+        "android_client_info": {
+          "package_name": "com.example.reporting_sales"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAShjAWzQ8r38fqy6-OL5vRC-TA2JXHD4g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
