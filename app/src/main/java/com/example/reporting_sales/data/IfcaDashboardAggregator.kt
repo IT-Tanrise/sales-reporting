@@ -3,6 +3,9 @@ package com.example.reporting_sales.data
 import androidx.compose.ui.graphics.Color
 import com.example.reporting_sales.data.remote.ProjectBreakdownDto
 import com.example.reporting_sales.data.remote.SalesDebtorDto
+import com.example.reporting_sales.data.remote.SalesReportMeta
+import com.example.reporting_sales.data.remote.SalesReportResponse
+import com.example.reporting_sales.data.remote.SalesReportSummary
 import com.example.reporting_sales.data.remote.StatusBreakdownDto
 import com.example.reporting_sales.ui.theme.TanriseColors
 import java.util.Locale
@@ -55,6 +58,184 @@ object IfcaDashboardAggregator {
     fun isDisplayableProject(projectName: String): Boolean {
         val trimmed = projectName.trim()
         return trimmed.isNotBlank() && !nonSalesProjectRegex.containsMatchIn(trimmed)
+    }
+
+    fun filterSnapshotForFilterState(
+        header: SalesReportResponse,
+        allDebtors: List<SalesDebtorDto>,
+        snapshotYear: Int?,
+        filter: IfcaFilterState
+    ): Pair<SalesReportResponse, List<SalesDebtorDto>> {
+        val displayableDebtors = allDebtors.filter { isDisplayableProject(it.projectName) }
+
+        val needsYearFilter = filter.year != null && snapshotYear != filter.year
+        val needsMonthFilter = filter.year != null && filter.month != null
+        val needsCategoryFilter = !filter.category.isNullOrBlank()
+        val needsScheduleFilter = needsYearFilter || needsMonthFilter || needsCategoryFilter
+        val needsDebtorFilter = !filter.entityCd.isNullOrBlank() ||
+            !filter.projectNo.isNullOrBlank() ||
+            !filter.status.isNullOrBlank()
+
+        if (!needsScheduleFilter && !needsDebtorFilter && displayableDebtors.isNotEmpty()) {
+            val normalizedHeader = header.copy(data = displayableDebtors)
+            return normalizedHeader to displayableDebtors
+        }
+
+        val afterEntityAndProject = displayableDebtors.filter { debtor ->
+            val entityMatches = filter.entityCd.isNullOrBlank() ||
+                debtor.entityCd.trim().equals(filter.entityCd.trim(), ignoreCase = true)
+            val projectMatches = filter.projectNo.isNullOrBlank() ||
+                debtor.projectNo.trim().equals(filter.projectNo.trim(), ignoreCase = true)
+            entityMatches && projectMatches
+        }
+
+        val afterSchedules = if (needsScheduleFilter) {
+            afterEntityAndProject.mapNotNull { debtor ->
+                val matchingSchedules = debtor.schedules.filter { sched ->
+                    val yearOk = !needsYearFilter || extractYear(sched.dueDate) == filter.year
+                    val monthOk = !needsMonthFilter || extractMonth(sched.dueDate) == filter.month
+                    val catOk = !needsCategoryFilter ||
+                        sched.category?.trim().equals(filter.category?.trim(), ignoreCase = true)
+                    yearOk && monthOk && catOk
+                }
+                if (matchingSchedules.isEmpty()) {
+                    null
+                } else {
+                    val totalScheduled = matchingSchedules.sumOf { it.totalAmt }
+                    val totalRealized = matchingSchedules.sumOf { it.allocationAmt }
+                    val totalOutstanding = matchingSchedules.sumOf { it.balAmt }
+                    val totalCashRealized = matchingSchedules.sumOf { it.cashRealizedAmt }
+                    val totalCashOutstanding = matchingSchedules.sumOf { it.cashBalAmt }
+                    val collectionRate = if (totalScheduled > 0.0) {
+                        (totalRealized / totalScheduled) * 100.0
+                    } else {
+                        0.0
+                    }
+                    val cashCollectionRate = if (totalScheduled > 0.0) {
+                        (totalCashRealized / totalScheduled) * 100.0
+                    } else {
+                        0.0
+                    }
+                    val statusType = when {
+                        totalRealized <= 0.0 && totalScheduled > 0.0 -> PaymentStatusType.BELUM_BAYAR
+                        totalOutstanding <= 0.0 -> PaymentStatusType.LUNAS
+                        else -> PaymentStatusType.SEBAGIAN
+                    }
+                    debtor.copy(
+                        totalTerms = matchingSchedules.size,
+                        totalScheduled = totalScheduled,
+                        totalRealized = totalRealized,
+                        totalOutstanding = totalOutstanding,
+                        totalCashRealized = totalCashRealized,
+                        totalCashOutstanding = totalCashOutstanding,
+                        schedules = matchingSchedules,
+                        collectionRate = collectionRate,
+                        cashCollectionRate = cashCollectionRate,
+                        overallStatus = statusType.apiValue,
+                        overallStatusLabel = statusType.label
+                    )
+                }
+            }
+        } else {
+            afterEntityAndProject
+        }
+
+        val filteredDebtors = if (!filter.status.isNullOrBlank()) {
+            afterSchedules.filter {
+                it.overallStatus.equals(filter.status.trim(), ignoreCase = true)
+            }
+        } else {
+            afterSchedules
+        }
+
+        val totalScheduled = filteredDebtors.sumOf { it.totalScheduled }
+        val totalRealized = filteredDebtors.sumOf { it.totalRealized }
+        val totalOutstanding = filteredDebtors.sumOf { it.totalOutstanding }
+        val totalCashRealized = filteredDebtors.sumOf { it.totalCashRealized }
+        val totalCashOutstanding = filteredDebtors.sumOf { it.totalCashOutstanding }
+        val collectionRate = if (totalScheduled > 0.0) (totalRealized / totalScheduled) * 100.0 else 0.0
+        val cashCollectionRate = if (totalScheduled > 0.0) (totalCashRealized / totalScheduled) * 100.0 else 0.0
+
+        val distinctCustomers = filteredDebtors
+            .map { d ->
+                val name = d.customerName.trim()
+                if (name.isBlank() || name == "-") d.debtorAcct.trim() else name.uppercase(Locale.US)
+            }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .size
+
+        val totalSchedulesCount = filteredDebtors.sumOf {
+            if (it.schedules.isNotEmpty()) it.schedules.size else it.totalTerms
+        }
+
+        val recomputedSummary = SalesReportSummary(
+            totalScheduled = totalScheduled,
+            totalRealized = totalRealized,
+            totalOutstanding = totalOutstanding,
+            collectionRate = (collectionRate * 10.0).roundToLong() / 10.0,
+            totalCashRealized = totalCashRealized,
+            totalCashOutstanding = totalCashOutstanding,
+            cashCollectionRate = (cashCollectionRate * 10.0).roundToLong() / 10.0,
+            totalCustomers = distinctCustomers,
+            totalUnits = filteredDebtors.size,
+            totalSchedules = totalSchedulesCount,
+            lastSyncedAt = header.summary.lastSyncedAt ?: header.meta.lastSyncedAt,
+            lastSyncedLabel = header.summary.lastSyncedLabel ?: header.meta.lastSyncedLabel
+        )
+
+        val recomputedStatusBreakdown = buildStatusMetrics(filteredDebtors).associate { metric ->
+            metric.type.apiValue to StatusBreakdownDto(
+                count = metric.unitCount,
+                totalScheduled = metric.totalScheduled,
+                totalRealized = metric.totalRealized,
+                totalOutstanding = metric.totalOutstanding
+            )
+        }
+
+        val recomputedProjectBreakdown = filteredDebtors
+            .groupBy { it.projectNo.ifBlank { it.projectName } }
+            .values
+            .map { group ->
+                val sample = group.first()
+                val sched = group.sumOf { it.totalScheduled }
+                val real = group.sumOf { it.totalRealized }
+                val out = group.sumOf { it.totalOutstanding }
+                val cashReal = group.sumOf { it.totalCashRealized }
+                val cashOut = group.sumOf { it.totalCashOutstanding }
+                ProjectBreakdownDto(
+                    projectNo = sample.projectNo,
+                    projectName = sample.projectName.trim().ifBlank { "Proyek Lainnya" },
+                    entityCd = sample.entityCd,
+                    entityName = sample.entityName,
+                    unitCount = group.size,
+                    totalScheduled = sched,
+                    totalRealized = real,
+                    totalOutstanding = out,
+                    totalCashRealized = cashReal,
+                    totalCashOutstanding = cashOut,
+                    collectionRate = if (sched > 0.0) (real / sched) * 100.0 else 0.0,
+                    cashCollectionRate = if (sched > 0.0) (cashReal / sched) * 100.0 else 0.0
+                )
+            }
+            .sortedByDescending { it.totalScheduled }
+
+        val recomputedResponse = SalesReportResponse(
+            status = header.status.ifBlank { "firestore_backup" },
+            summary = recomputedSummary,
+            data = filteredDebtors,
+            meta = SalesReportMeta(
+                currentPage = 1,
+                lastPage = 1,
+                perPage = filteredDebtors.size.coerceAtLeast(1),
+                total = filteredDebtors.size,
+                lastSyncedAt = recomputedSummary.lastSyncedAt,
+                lastSyncedLabel = recomputedSummary.lastSyncedLabel
+            ),
+            projectBreakdown = recomputedProjectBreakdown,
+            statusBreakdown = recomputedStatusBreakdown
+        )
+        return recomputedResponse to filteredDebtors
     }
 
     fun buildStatusMetricsFromServer(
@@ -202,6 +383,11 @@ object IfcaDashboardAggregator {
                 termCount = list.size
             )
         }
+    }
+
+    private fun extractYear(dateStr: String?): Int? {
+        if (dateStr.isNullOrBlank() || dateStr.length < 4) return null
+        return dateStr.substring(0, 4).toIntOrNull()
     }
 
     private fun extractMonth(dateStr: String?): Int? {

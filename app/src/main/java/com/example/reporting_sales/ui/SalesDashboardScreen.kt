@@ -183,6 +183,8 @@ fun SalesDashboardScreen(
                     isRefreshing = state.isRefreshing,
                     isLoadingPages = state.isLoadingPages,
                     isOfflineData = state.isOfflineData,
+                    isFirestoreFallback = state.isFirestoreFallback,
+                    hasError = state.errorMessage != null,
                     loadedPages = state.loadedPages,
                     totalPages = state.totalPages,
                     totalUnits = state.summary.totalUnits,
@@ -210,11 +212,12 @@ fun SalesDashboardScreen(
                         )
                     }
 
-                    // Offline Cache Notice Banner (when API fails and local JSON fallback is active)
+                    // Backup Notice Banner (when IFCA API is unreachable and backup data is shown)
                     state.offlineNoticeMessage?.let { offlineMsg ->
                         item {
                             Spacer(modifier = Modifier.height(4.dp))
                             OfflineCacheBannerCard(
+                                isFirestoreFallback = state.isFirestoreFallback,
                                 lastSyncedWib = state.lastSyncedLocalLabel,
                                 message = offlineMsg,
                                 isRefreshing = state.isRefreshing,
@@ -224,7 +227,7 @@ fun SalesDashboardScreen(
                         }
                     }
 
-                    // Error Banner (when API fails and no local JSON cache exists)
+                    // Error Banner (when truly offline or both IFCA & backup fail)
                     state.errorMessage?.let { errMsg ->
                         item {
                             Spacer(modifier = Modifier.height(4.dp))
@@ -632,7 +635,7 @@ fun SalesDashboardScreen(
                             ) {
                                 val accountLabel = if (userEmail.isNotBlank()) " ($userEmail)" else ""
                                 Text(
-                                    text = "Apakah Anda yakin ingin keluar dari sesi Firebase Auth$accountLabel?",
+                                    text = "Apakah Anda yakin ingin keluar dari sesi akun$accountLabel?",
                                     color = TanriseColors.TextSecondary,
                                     fontSize = 13.sp,
                                     lineHeight = 19.sp,
@@ -689,6 +692,7 @@ fun SalesDashboardScreen(
 
 @Composable
 private fun OfflineCacheBannerCard(
+    isFirestoreFallback: Boolean,
     lastSyncedWib: String?,
     message: String,
     isRefreshing: Boolean,
@@ -734,7 +738,11 @@ private fun OfflineCacheBannerCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "Mode Offline • Bukan Data Live",
+                            text = if (isFirestoreFallback) {
+                                "Koneksi IFCA Terputus"
+                            } else {
+                                "Bukan Data Live"
+                            },
                             color = TanriseColors.Amber,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
@@ -838,7 +846,7 @@ private fun ErrorBannerCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Koneksi API Terkendala",
+                        text = "Koneksi Terputus / Offline",
                         color = TanriseColors.Danger,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp

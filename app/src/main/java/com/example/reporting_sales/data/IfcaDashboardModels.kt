@@ -104,6 +104,7 @@ data class IfcaDashboardUiState(
     val totalPages: Int = 1,
     val errorMessage: String? = null,
     val isOfflineData: Boolean = false,
+    val isFirestoreFallback: Boolean = false,
     val lastSyncedLocalAtEpochMs: Long? = null,
     val lastSyncedLocalLabel: String? = null,
     val offlineNoticeMessage: String? = null,

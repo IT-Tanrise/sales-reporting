@@ -1734,13 +1734,26 @@ fun IfcaRekapDialog(
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.8.sp
                             )
+                            val sourceLabel = when {
+                                state.isFirestoreFallback -> "Data Lama / Cadangan (Koneksi IFCA Terputus)"
+                                state.errorMessage != null || state.isOfflineData -> "Offline / Tidak Terhubung (Data 0)"
+                                else -> "Live Server IFCA"
+                            }
+                            val sourceColor = when {
+                                state.isFirestoreFallback -> TanriseColors.Amber
+                                state.errorMessage != null || state.isOfflineData -> TanriseColors.Danger
+                                else -> TanriseColors.Positive
+                            }
                             DialogDetailRow(
                                 "Sumber Data",
-                                if (state.isOfflineData) "Cache Lokal (Offline / Bukan Live)" else "Live Server IFCA",
-                                valueColor = if (state.isOfflineData) TanriseColors.Amber else TanriseColors.Positive
+                                sourceLabel,
+                                valueColor = sourceColor
                             )
                             if (!state.lastSyncedLocalLabel.isNullOrBlank()) {
-                                DialogDetailRow("Terakhir Ditarik", state.lastSyncedLocalLabel)
+                                DialogDetailRow(
+                                    "Terakhir Ditarik",
+                                    state.lastSyncedLocalLabel
+                                )
                             }
                             DialogDetailRow(
                                 "Periode",

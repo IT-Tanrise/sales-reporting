@@ -82,6 +82,8 @@ fun IfcaExecutiveHeader(
     isRefreshing: Boolean,
     isLoadingPages: Boolean,
     isOfflineData: Boolean = false,
+    isFirestoreFallback: Boolean = false,
+    hasError: Boolean = false,
     loadedPages: Int,
     totalPages: Int,
     totalUnits: Int,
@@ -271,29 +273,30 @@ fun IfcaExecutiveHeader(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    val statusBg = if (isOfflineData && !isLoadingPages) {
-                        TanriseColors.AmberBg
-                    } else {
-                        TanriseColors.SoftMintPanel
+                    val statusBg = when {
+                        isLoadingPages || isFirestoreFallback -> TanriseColors.AmberBg
+                        hasError || isOfflineData -> TanriseColors.DangerBg
+                        else -> TanriseColors.SoftMintPanel
                     }
-                    val statusBorder = if (isOfflineData && !isLoadingPages) {
-                        TanriseColors.Amber.copy(alpha = 0.35f)
-                    } else {
-                        TanriseColors.SoftMintBorder
+                    val statusBorder = when {
+                        isLoadingPages || isFirestoreFallback -> TanriseColors.Amber.copy(alpha = 0.35f)
+                        hasError || isOfflineData -> TanriseColors.Danger.copy(alpha = 0.35f)
+                        else -> TanriseColors.SoftMintBorder
                     }
                     val statusDot = when {
-                        isLoadingPages -> TanriseColors.Amber
-                        isOfflineData -> TanriseColors.Amber
+                        isLoadingPages || isFirestoreFallback -> TanriseColors.Amber
+                        hasError || isOfflineData -> TanriseColors.Danger
                         else -> TanriseColors.Positive
                     }
-                    val statusTextColor = if (isOfflineData && !isLoadingPages) {
-                        TanriseColors.Amber
-                    } else {
-                        TanriseColors.TealDark
+                    val statusTextColor = when {
+                        isLoadingPages || isFirestoreFallback -> TanriseColors.Amber
+                        hasError || isOfflineData -> TanriseColors.Danger
+                        else -> TanriseColors.TealDark
                     }
                     val statusText = when {
                         isLoadingPages -> "Sync $loadedPages/$totalPages..."
-                        isOfflineData -> "Offline • $totalUnits Unit"
+                        isFirestoreFallback -> "Data Lama • $totalUnits Unit"
+                        hasError || isOfflineData -> "Offline • 0 Unit"
                         else -> "IFCA Live • $totalUnits Unit"
                     }
 
@@ -752,7 +755,15 @@ fun IfcaHeroCard(
                         }
                     }
 
-                    if (state.isOfflineData && !state.lastSyncedLocalLabel.isNullOrBlank()) {
+                    if (state.isFirestoreFallback && !state.lastSyncedLocalLabel.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "Data lama (bukan live IFCA) • Ditarik ${state.lastSyncedLocalLabel}",
+                            color = TanriseColors.GoldSoft,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    } else if (state.isOfflineData && !state.lastSyncedLocalLabel.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = "Mode Offline (Bukan Live) • Ditarik ${state.lastSyncedLocalLabel}",

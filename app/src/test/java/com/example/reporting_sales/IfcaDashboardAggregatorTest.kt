@@ -1,11 +1,13 @@
 package com.example.reporting_sales
 
 import com.example.reporting_sales.data.IfcaDashboardAggregator
+import com.example.reporting_sales.data.IfcaFilterState
 import com.example.reporting_sales.data.IfcaSmartSearchHelper
 import com.example.reporting_sales.data.PaymentStatusType
 import com.example.reporting_sales.data.remote.SalesDebtorDto
 import com.example.reporting_sales.data.remote.SalesFiltersResponse
 import com.example.reporting_sales.data.remote.SalesReportResponse
+import com.example.reporting_sales.data.remote.SalesReportSummary
 import com.example.reporting_sales.data.remote.SalesScheduleDto
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -343,5 +345,133 @@ class IfcaDashboardAggregatorTest {
         assertEquals(2, projectAnalytics.size)
         assertEquals("TRITAN POINT GEDANGAN", projectAnalytics.first().projectName)
         assertEquals(70.0f, projectAnalytics.first().sharePercent, 0.1f)
+    }
+
+    @Test
+    fun filterSnapshotForFilterStateRecomputesMetricsAcrossYearMonthProjectAndStatus() {
+        val header = SalesReportResponse(
+            status = "ok",
+            summary = SalesReportSummary(
+                totalScheduled = 1_500_000_000.0,
+                totalRealized = 1_000_000_000.0,
+                totalOutstanding = 500_000_000.0,
+                collectionRate = 66.7,
+                totalCustomers = 2,
+                totalUnits = 2,
+                totalSchedules = 4,
+                lastSyncedAt = "2026-11-30T15:00:00+07:00",
+                lastSyncedLabel = "1 minute ago"
+            )
+        )
+        val debtors = listOf(
+            sampleDebtor(
+                debtorAcct = "DB-1",
+                customerName = "AAN AINUR ROFIQ",
+                projectNo = "0033010",
+                projectName = "ELEVARE BOULEVARD",
+                status = "sebagian",
+                scheduled = 900_000_000.0,
+                realized = 800_000_000.0,
+                outstanding = 100_000_000.0,
+                schedules = listOf(
+                    SalesScheduleDto(
+                        seqNo = 1,
+                        descs = "UTJ",
+                        category = "Installment",
+                        dueDate = "2026-11-01",
+                        totalAmt = 100_000_000.0,
+                        allocationAmt = 100_000_000.0,
+                        balAmt = 0.0,
+                        cashRealizedAmt = 100_000_000.0,
+                        cashBalAmt = 0.0,
+                        status = "lunas"
+                    ),
+                    SalesScheduleDto(
+                        seqNo = 2,
+                        descs = "KPR",
+                        category = "KPR",
+                        dueDate = "2026-11-26",
+                        totalAmt = 800_000_000.0,
+                        allocationAmt = 700_000_000.0,
+                        balAmt = 100_000_000.0,
+                        cashRealizedAmt = 700_000_000.0,
+                        cashBalAmt = 100_000_000.0,
+                        status = "sebagian"
+                    )
+                )
+            ),
+            sampleDebtor(
+                debtorAcct = "DB-2",
+                customerName = "ABDULLAH YUSUF",
+                projectNo = "0004005",
+                projectName = "JUMANA RESIDENCE",
+                status = "lunas",
+                scheduled = 600_000_000.0,
+                realized = 600_000_000.0,
+                outstanding = 0.0,
+                schedules = listOf(
+                    SalesScheduleDto(
+                        seqNo = 1,
+                        descs = "UTJ",
+                        category = "Booking Fee",
+                        dueDate = "2025-12-05",
+                        totalAmt = 600_000_000.0,
+                        allocationAmt = 600_000_000.0,
+                        balAmt = 0.0,
+                        cashRealizedAmt = 600_000_000.0,
+                        cashBalAmt = 0.0,
+                        status = "lunas"
+                    )
+                )
+            ),
+            sampleDebtor(
+                debtorAcct = "DB-JC",
+                customerName = "INTERNAL",
+                projectNo = "9999",
+                projectName = "JOIN COST PROJECT",
+                status = "lunas",
+                scheduled = 100_000_000.0,
+                realized = 100_000_000.0,
+                outstanding = 0.0
+            )
+        )
+
+        // Exact snapshot year with no extra filters keeps header summary but strips JOIN COST
+        val (unfilteredResp, unfilteredDebtors) = IfcaDashboardAggregator.filterSnapshotForFilterState(
+            header = header,
+            allDebtors = debtors,
+            snapshotYear = 2026,
+            filter = IfcaFilterState(year = 2026)
+        )
+        assertEquals(2, unfilteredDebtors.size)
+        assertEquals(1_500_000_000.0, unfilteredResp.summary.totalScheduled, 0.01)
+
+        // Filtering from an all-year snapshot (snapshotYear = null) by year=2026 & month=11 & category=KPR
+        val (kprResp, kprDebtors) = IfcaDashboardAggregator.filterSnapshotForFilterState(
+            header = header,
+            allDebtors = debtors,
+            snapshotYear = null,
+            filter = IfcaFilterState(year = 2026, month = 11, category = "KPR")
+        )
+        assertEquals(1, kprDebtors.size)
+        assertEquals("DB-1", kprDebtors.single().debtorAcct)
+        assertEquals(1, kprDebtors.single().totalTerms)
+        assertEquals(800_000_000.0, kprResp.summary.totalScheduled, 0.01)
+        assertEquals(700_000_000.0, kprResp.summary.totalRealized, 0.01)
+        assertEquals(100_000_000.0, kprResp.summary.totalOutstanding, 0.01)
+        assertEquals(1, kprResp.statusBreakdown["sebagian"]?.count)
+        assertEquals(1, kprResp.projectBreakdown.size)
+        assertEquals("ELEVARE BOULEVARD", kprResp.projectBreakdown.single().projectName)
+
+        // Filtering by status=lunas on 2025 schedule
+        val (lunasResp, lunasDebtors) = IfcaDashboardAggregator.filterSnapshotForFilterState(
+            header = header,
+            allDebtors = debtors,
+            snapshotYear = null,
+            filter = IfcaFilterState(year = 2025, status = "lunas")
+        )
+        assertEquals(1, lunasDebtors.size)
+        assertEquals("DB-2", lunasDebtors.single().debtorAcct)
+        assertEquals(600_000_000.0, lunasResp.summary.totalRealized, 0.01)
     }
 }

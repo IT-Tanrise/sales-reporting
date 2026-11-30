@@ -11,6 +11,7 @@ import com.example.reporting_sales.data.IfcaRepository
 import com.example.reporting_sales.data.local.IfcaLocalCacheStore
 import com.example.reporting_sales.data.remote.SalesDebtorDto
 import com.example.reporting_sales.data.remote.SalesReportResponse
+import com.example.reporting_sales.data.remote.SalesReportSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -94,37 +95,22 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
         activeLoadJob?.cancel()
         activeLoadJob = viewModelScope.launch {
             val currentFilter = _uiState.value.filterState
-            val cachedForFilter = repository.loadCachedReport(currentFilter)
-            val hasExistingData = _uiState.value.debtors.isNotEmpty()
 
-            if (!hasExistingData && cachedForFilter != null) {
-                val cachedFilters = repository.loadCachedFilters(
-                    year = currentFilter.year,
-                    entityCd = currentFilter.entityCd
-                ) ?: _uiState.value.filterOptions
-                publishSnapshot(
-                    filterState = currentFilter,
-                    filterOptions = cachedFilters,
-                    page1 = cachedForFilter.toSalesReportResponse(),
-                    debtors = cachedForFilter.debtors,
-                    loadedPages = cachedForFilter.meta.lastPage.coerceAtLeast(1),
-                    totalPages = cachedForFilter.meta.lastPage.coerceAtLeast(1),
-                    totalMatchingServer = cachedForFilter.totalMatchingServer,
-                    isLoadingPages = false,
-                    isRefreshing = true,
-                    isOfflineData = false,
-                    lastSyncedLocalAtEpochMs = cachedForFilter.cachedAtEpochMs,
-                    offlineNoticeMessage = null
+            if (!repository.hasInternetConnection()) {
+                publishZeroOfflineState(
+                    errorMessage = "Tidak ada koneksi internet. Hubungkan perangkat ke internet untuk memuat data."
                 )
-            } else {
-                _uiState.update {
-                    it.copy(
-                        isLoading = !hasExistingData && !isUserRefresh,
-                        isRefreshing = hasExistingData || isUserRefresh,
-                        isLoadingPages = false,
-                        errorMessage = null
-                    )
-                }
+                return@launch
+            }
+
+            val hasExistingData = _uiState.value.debtors.isNotEmpty()
+            _uiState.update {
+                it.copy(
+                    isLoading = !hasExistingData && !isUserRefresh,
+                    isRefreshing = hasExistingData || isUserRefresh,
+                    isLoadingPages = false,
+                    errorMessage = null
+                )
             }
 
             try {
@@ -148,21 +134,12 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (_: Throwable) {
-                    repository.loadCachedFilters(currentFilter.year, currentFilter.entityCd)
-                        ?: _uiState.value.filterOptions
+                    repository.fetchFirestoreFiltersFallback() ?: _uiState.value.filterOptions
                 }
 
                 val syncEpochMs = System.currentTimeMillis()
                 val accumulated = page1.data.toMutableList()
                 val lastPage = page1.meta.lastPage.coerceAtLeast(1)
-
-                repository.saveCachedReport(
-                    filter = currentFilter,
-                    page1 = page1,
-                    debtors = accumulated,
-                    isCompletePages = lastPage <= 1,
-                    cachedAtEpochMs = syncEpochMs
-                )
 
                 publishSnapshot(
                     filterState = currentFilter,
@@ -175,6 +152,7 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
                     isLoadingPages = lastPage > 1,
                     isRefreshing = false,
                     isOfflineData = false,
+                    isFirestoreFallback = false,
                     lastSyncedLocalAtEpochMs = syncEpochMs,
                     offlineNoticeMessage = null
                 )
@@ -189,15 +167,6 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
                         ) { completedPages, batch ->
                             accumulated.addAll(batch)
                             val isDone = completedPages >= lastPage
-                            if (isDone) {
-                                repository.saveCachedReport(
-                                    filter = currentFilter,
-                                    page1 = page1,
-                                    debtors = accumulated.toList(),
-                                    isCompletePages = true,
-                                    cachedAtEpochMs = syncEpochMs
-                                )
-                            }
                             publishSnapshot(
                                 filterState = currentFilter,
                                 filterOptions = filterOptions,
@@ -209,6 +178,7 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
                                 isLoadingPages = !isDone,
                                 isRefreshing = false,
                                 isOfflineData = false,
+                                isFirestoreFallback = false,
                                 lastSyncedLocalAtEpochMs = syncEpochMs,
                                 offlineNoticeMessage = null
                             )
@@ -216,61 +186,118 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
                     } catch (ce: CancellationException) {
                         throw ce
                     } catch (pageError: Throwable) {
-                        val wibLabel = IfcaLocalCacheStore.formatWibTimestamp(syncEpochMs)
-                        val reason = describeFailureReason(pageError)
-                        _uiState.update {
-                            it.copy(
-                                isLoadingPages = false,
-                                isRefreshing = false,
-                                isOfflineData = true,
-                                offlineNoticeMessage = "Sinkronisasi halaman lanjutan terputus ($reason). Menampilkan sebagian data yang ditarik pada $wibLabel."
-                            )
+                        val firestoreRecovered = tryFirestoreFallback(
+                            filter = currentFilter,
+                            laravelError = pageError
+                        )
+                        if (!firestoreRecovered) {
+                            val wibLabel = IfcaLocalCacheStore.formatWibTimestamp(syncEpochMs)
+                            _uiState.update {
+                                it.copy(
+                                    isLoadingPages = false,
+                                    isRefreshing = false,
+                                    isOfflineData = true,
+                                    isFirestoreFallback = false,
+                                    offlineNoticeMessage = "Koneksi ke server IFCA terputus di tengah proses. Menampilkan sebagian data yang ditarik pada $wibLabel."
+                                )
+                            }
                         }
                     }
                 }
             } catch (ce: CancellationException) {
                 throw ce
-            } catch (throwable: Throwable) {
-                val fallbackCache = cachedForFilter ?: repository.loadLatestCachedReport()
-                if (fallbackCache != null) {
-                    val resolvedFilter = fallbackCache.toFilterState()
-                    val filterReverted = resolvedFilter != currentFilter
-                    val fallbackFilters = repository.loadCachedFilters(
-                        year = resolvedFilter.year,
-                        entityCd = resolvedFilter.entityCd
-                    ) ?: _uiState.value.filterOptions
+            } catch (laravelError: Throwable) {
+                try {
+                    val firestoreFallback = repository.fetchFirestoreReportFallback(currentFilter)
+                    val resolvedOptions = firestoreFallback.filterOptions ?: _uiState.value.filterOptions
 
                     publishSnapshot(
-                        filterState = resolvedFilter,
-                        filterOptions = fallbackFilters,
-                        page1 = fallbackCache.toSalesReportResponse(),
-                        debtors = fallbackCache.debtors,
-                        loadedPages = fallbackCache.meta.lastPage.coerceAtLeast(1),
-                        totalPages = fallbackCache.meta.lastPage.coerceAtLeast(1),
-                        totalMatchingServer = fallbackCache.totalMatchingServer,
+                        filterState = currentFilter,
+                        filterOptions = resolvedOptions,
+                        page1 = firestoreFallback.response,
+                        debtors = firestoreFallback.debtors,
+                        loadedPages = 1,
+                        totalPages = 1,
+                        totalMatchingServer = firestoreFallback.debtors.size,
                         isLoadingPages = false,
                         isRefreshing = false,
                         isOfflineData = true,
-                        lastSyncedLocalAtEpochMs = fallbackCache.cachedAtEpochMs,
-                        offlineNoticeMessage = buildOfflineNotice(
-                            cachedAtEpochMs = fallbackCache.cachedAtEpochMs,
-                            throwable = throwable,
-                            filterReverted = filterReverted
+                        isFirestoreFallback = true,
+                        lastSyncedLocalAtEpochMs = firestoreFallback.syncedAtEpochMs,
+                        offlineNoticeMessage = buildFirestoreNotice(
+                            syncedAtEpochMs = firestoreFallback.syncedAtEpochMs,
+                            laravelError = laravelError
                         )
                     )
-                } else {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            isRefreshing = false,
-                            isLoadingPages = false,
-                            isOfflineData = false,
-                            offlineNoticeMessage = null,
-                            errorMessage = mapFatalNetworkError(throwable)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (firestoreError: Throwable) {
+                    publishZeroOfflineState(
+                        errorMessage = mapDualFailureError(
+                            laravelError = laravelError,
+                            firestoreError = firestoreError
                         )
-                    }
+                    )
                 }
             }
+        }
+    }
+
+    private suspend fun tryFirestoreFallback(
+        filter: IfcaFilterState,
+        laravelError: Throwable
+    ): Boolean {
+        return try {
+            val firestoreFallback = repository.fetchFirestoreReportFallback(filter)
+            val resolvedOptions = firestoreFallback.filterOptions ?: _uiState.value.filterOptions
+            publishSnapshot(
+                filterState = filter,
+                filterOptions = resolvedOptions,
+                page1 = firestoreFallback.response,
+                debtors = firestoreFallback.debtors,
+                loadedPages = 1,
+                totalPages = 1,
+                totalMatchingServer = firestoreFallback.debtors.size,
+                isLoadingPages = false,
+                isRefreshing = false,
+                isOfflineData = true,
+                isFirestoreFallback = true,
+                lastSyncedLocalAtEpochMs = firestoreFallback.syncedAtEpochMs,
+                offlineNoticeMessage = buildFirestoreNotice(
+                    syncedAtEpochMs = firestoreFallback.syncedAtEpochMs,
+                    laravelError = laravelError
+                )
+            )
+            true
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun publishZeroOfflineState(errorMessage: String) {
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                isRefreshing = false,
+                isLoadingPages = false,
+                loadedPages = 0,
+                totalPages = 1,
+                errorMessage = errorMessage,
+                isOfflineData = true,
+                isFirestoreFallback = false,
+                lastSyncedLocalAtEpochMs = null,
+                lastSyncedLocalLabel = null,
+                offlineNoticeMessage = null,
+                summary = SalesReportSummary(),
+                statusMetrics = emptyList(),
+                projectAnalytics = emptyList(),
+                categoryAnalytics = emptyList(),
+                monthlyTrend = emptyList(),
+                debtors = emptyList(),
+                totalMatchingServer = 0
+            )
         }
     }
 
@@ -285,6 +312,7 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
         isLoadingPages: Boolean,
         isRefreshing: Boolean,
         isOfflineData: Boolean,
+        isFirestoreFallback: Boolean,
         lastSyncedLocalAtEpochMs: Long?,
         offlineNoticeMessage: String?
     ) {
@@ -315,6 +343,7 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
                 totalPages = totalPages,
                 errorMessage = null,
                 isOfflineData = isOfflineData,
+                isFirestoreFallback = isFirestoreFallback,
                 lastSyncedLocalAtEpochMs = lastSyncedLocalAtEpochMs,
                 lastSyncedLocalLabel = wibLabel,
                 offlineNoticeMessage = offlineNoticeMessage,
@@ -331,32 +360,18 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    private fun buildOfflineNotice(
-        cachedAtEpochMs: Long,
-        throwable: Throwable,
-        filterReverted: Boolean
+    private fun buildFirestoreNotice(
+        syncedAtEpochMs: Long,
+        @Suppress("UNUSED_PARAMETER") laravelError: Throwable
     ): String {
-        val wibTime = IfcaLocalCacheStore.formatWibTimestamp(cachedAtEpochMs)
-        val reason = describeFailureReason(throwable)
-        return if (filterReverted) {
-            "Data untuk filter yang dipilih belum tersimpan secara offline. Menampilkan data terakhir yang ditarik pada $wibTime karena $reason (bukan data live)."
-        } else {
-            "Data ini ditarik pada $wibTime. Karena $reason, aplikasi tidak dapat mengambil data live terbaru (sedang menampilkan data offline)."
-        }
+        val wibTime = IfcaLocalCacheStore.formatWibTimestamp(syncedAtEpochMs)
+        return "Koneksi ke server IFCA terputus. Menampilkan data lama yang ditarik pada $wibTime (bukan data live)."
     }
 
-    private fun describeFailureReason(throwable: Throwable): String {
-        return when (throwable) {
-            is ConnectException -> "koneksi ke server API terputus"
-            is SocketTimeoutException -> "koneksi ke server timeout"
-            is UnknownHostException -> "server API tidak terjangkau"
-            is HttpException -> "server API bermasalah (HTTP ${throwable.code()})"
-            else -> "terjadi kendala koneksi / API server"
-        }
-    }
-
-    private fun mapFatalNetworkError(throwable: Throwable): String {
-        val reason = describeFailureReason(throwable)
-        return "Gagal mengambil data karena $reason dan belum ada data cache lokal yang tersimpan. Silakan coba sinkronisasi ulang saat koneksi pulih."
+    private fun mapDualFailureError(
+        @Suppress("UNUSED_PARAMETER") laravelError: Throwable,
+        @Suppress("UNUSED_PARAMETER") firestoreError: Throwable
+    ): String {
+        return "Koneksi ke server IFCA terputus dan data cadangan belum dapat dimuat. Pastikan internet aktif lalu coba lagi."
     }
 }

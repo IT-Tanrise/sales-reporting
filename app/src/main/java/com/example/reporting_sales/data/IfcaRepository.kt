@@ -1,10 +1,13 @@
 package com.example.reporting_sales.data
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.example.reporting_sales.data.local.CachedSalesReportPayload
 import com.example.reporting_sales.data.local.IfcaLocalCacheStore
 import com.example.reporting_sales.data.remote.ApiConfig
 import com.example.reporting_sales.data.remote.ApiEnvironment
+import com.example.reporting_sales.data.remote.IfcaFirestoreSnapshotDataSource
 import com.example.reporting_sales.data.remote.SalesApiService
 import com.example.reporting_sales.data.remote.SalesDebtorDto
 import com.example.reporting_sales.data.remote.SalesReportResponse
@@ -14,11 +17,22 @@ import kotlinx.coroutines.withContext
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 
+data class FirestoreFallbackResult(
+    val snapshotKey: String,
+    val response: SalesReportResponse,
+    val debtors: List<SalesDebtorDto>,
+    val filterOptions: IfcaFilterOptions?,
+    val syncedAtEpochMs: Long
+)
+
 class IfcaRepository(
     context: Context,
     private val localCacheStore: IfcaLocalCacheStore = IfcaLocalCacheStore.fromContext(context),
+    private val firestoreDataSource: IfcaFirestoreSnapshotDataSource = IfcaFirestoreSnapshotDataSource(),
     private val apiFactory: (String) -> SalesApiService = { baseUrl -> SalesApiService.create(baseUrl) }
 ) {
+
+    private val appContext: Context = context.applicationContext
 
     @Volatile
     private var activeBaseUrl: String = ApiConfig.BASE_URL
@@ -28,6 +42,14 @@ class IfcaRepository(
 
     @Volatile
     private var cachedFilters: MutableMap<Pair<Int?, String?>, IfcaFilterOptions> = mutableMapOf()
+
+    fun hasInternetConnection(): Boolean {
+        val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val activeNetwork = cm.activeNetwork ?: return false
+        val capabilities = cm.getNetworkCapabilities(activeNetwork) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
 
     private fun getApiService(baseUrl: String = activeBaseUrl): SalesApiService {
         val normalized = ApiConfig.normalizeBaseUrl(baseUrl)
@@ -156,6 +178,32 @@ class IfcaRepository(
             )
             onBatchLoaded(pageNum, response.data)
         }
+    }
+
+    suspend fun fetchFirestoreReportFallback(
+        filter: IfcaFilterState
+    ): FirestoreFallbackResult = withContext(Dispatchers.IO) {
+        val reportSnap = firestoreDataSource.fetchReportSnapshot(filter)
+        val filtersSnap = runCatching { firestoreDataSource.fetchFiltersSnapshot() }.getOrNull()
+
+        val (filteredResponse, filteredDebtors) = IfcaDashboardAggregator.filterSnapshotForFilterState(
+            header = reportSnap.header,
+            allDebtors = reportSnap.debtors,
+            snapshotYear = reportSnap.snapshotYear,
+            filter = filter
+        )
+
+        FirestoreFallbackResult(
+            snapshotKey = reportSnap.snapshotKey,
+            response = filteredResponse,
+            debtors = filteredDebtors,
+            filterOptions = filtersSnap?.options,
+            syncedAtEpochMs = reportSnap.syncedAtEpochMs
+        )
+    }
+
+    suspend fun fetchFirestoreFiltersFallback(): IfcaFilterOptions? = withContext(Dispatchers.IO) {
+        runCatching { firestoreDataSource.fetchFiltersSnapshot()?.options }.getOrNull()
     }
 
     suspend fun saveCachedReport(
