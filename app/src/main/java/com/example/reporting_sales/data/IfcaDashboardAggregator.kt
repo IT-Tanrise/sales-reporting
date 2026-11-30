@@ -1,0 +1,386 @@
+package com.example.reporting_sales.data
+
+import androidx.compose.ui.graphics.Color
+import com.example.reporting_sales.data.remote.ProjectBreakdownDto
+import com.example.reporting_sales.data.remote.SalesDebtorDto
+import com.example.reporting_sales.data.remote.StatusBreakdownDto
+import com.example.reporting_sales.ui.theme.TanriseColors
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.roundToLong
+
+object IfcaDashboardAggregator {
+
+    private val projectPalette = listOf(
+        Color(0xFF0B7066),
+        Color(0xFF149B8E),
+        Color(0xFF0284C7),
+        Color(0xFFD97706),
+        Color(0xFF10B981),
+        Color(0xFF6366F1),
+        Color(0xFFEC4899),
+        Color(0xFF8B5CF6)
+    )
+
+    private val categoryColors = mapOf(
+        "Installment" to TanriseColors.TealPrimary,
+        "KPR" to TanriseColors.InfoBlue,
+        "DP" to TanriseColors.TealAccent,
+        "Booking Fee" to TanriseColors.Amber,
+        "Pelunasan" to TanriseColors.Positive,
+        "Lainnya" to Color(0xFF64748B)
+    )
+
+    private val nonSalesProjectRegex = Regex("\\bjoint?\\s*cost\\b", RegexOption.IGNORE_CASE)
+
+    private val monthLabels = listOf(
+        1 to "Jan", 2 to "Feb", 3 to "Mar", 4 to "Apr",
+        5 to "Mei", 6 to "Jun", 7 to "Jul", 8 to "Agu",
+        9 to "Sep", 10 to "Okt", 11 to "Nov", 12 to "Des"
+    )
+
+    private val monthShortNames = mapOf(
+        1 to "Jan", 2 to "Feb", 3 to "Mar", 4 to "Apr",
+        5 to "Mei", 6 to "Jun", 7 to "Jul", 8 to "Agu",
+        9 to "Sep", 10 to "Okt", 11 to "Nov", 12 to "Des"
+    )
+
+    private val monthFullNames = mapOf(
+        1 to "Januari", 2 to "Februari", 3 to "Maret", 4 to "April",
+        5 to "Mei", 6 to "Juni", 7 to "Juli", 8 to "Agustus",
+        9 to "September", 10 to "Oktober", 11 to "November", 12 to "Desember"
+    )
+
+    fun isDisplayableProject(projectName: String): Boolean {
+        val trimmed = projectName.trim()
+        return trimmed.isNotBlank() && !nonSalesProjectRegex.containsMatchIn(trimmed)
+    }
+
+    fun buildStatusMetricsFromServer(
+        statusBreakdown: Map<String, StatusBreakdownDto>
+    ): List<StatusSummaryMetric> {
+        return listOf(
+            PaymentStatusType.LUNAS,
+            PaymentStatusType.SEBAGIAN,
+            PaymentStatusType.BELUM_BAYAR
+        ).map { statusType ->
+            val dto = statusBreakdown[statusType.apiValue]
+            StatusSummaryMetric(
+                type = statusType,
+                unitCount = dto?.count ?: 0,
+                totalScheduled = dto?.totalScheduled ?: 0.0,
+                totalRealized = dto?.totalRealized ?: 0.0,
+                totalOutstanding = dto?.totalOutstanding ?: 0.0
+            )
+        }
+    }
+
+    fun buildProjectAnalyticsFromServer(
+        projectBreakdown: List<ProjectBreakdownDto>,
+        totalScheduledOverride: Double? = null
+    ): List<ProjectAnalyticsItem> {
+        if (projectBreakdown.isEmpty()) return emptyList()
+        val totalAll = (totalScheduledOverride ?: projectBreakdown.sumOf { it.totalScheduled })
+            .coerceAtLeast(1.0)
+
+        return projectBreakdown
+            .sortedByDescending { it.totalScheduled }
+            .mapIndexed { idx, item ->
+                val share = ((item.totalScheduled / totalAll) * 100.0).toFloat()
+                ProjectAnalyticsItem(
+                    projectNo = item.projectNo,
+                    projectName = item.projectName.trim().ifBlank { "Proyek Lainnya" },
+                    unitCount = item.unitCount,
+                    termCount = 0,
+                    scheduled = item.totalScheduled,
+                    realized = item.totalRealized,
+                    outstanding = item.totalOutstanding,
+                    collectionRate = (item.collectionRate * 10.0).roundToLong() / 10.0,
+                    sharePercent = (share * 10f).toInt() / 10f,
+                    color = projectPalette[idx % projectPalette.size]
+                )
+            }
+    }
+
+    fun buildStatusMetrics(debtors: List<SalesDebtorDto>): List<StatusSummaryMetric> {
+        val grouped = debtors.groupBy { PaymentStatusType.fromRaw(it.overallStatus) }
+        return listOf(
+            PaymentStatusType.LUNAS,
+            PaymentStatusType.SEBAGIAN,
+            PaymentStatusType.BELUM_BAYAR
+        ).map { statusType ->
+            val items = grouped[statusType].orEmpty()
+            StatusSummaryMetric(
+                type = statusType,
+                unitCount = items.size,
+                totalScheduled = items.sumOf { it.totalScheduled },
+                totalRealized = items.sumOf { it.totalRealized },
+                totalOutstanding = items.sumOf { it.totalOutstanding }
+            )
+        }
+    }
+
+    fun buildProjectAnalytics(debtors: List<SalesDebtorDto>): List<ProjectAnalyticsItem> {
+        if (debtors.isEmpty()) return emptyList()
+        val totalAll = debtors.sumOf { it.totalScheduled }.coerceAtLeast(1.0)
+
+        return debtors
+            .groupBy { it.projectNo.ifBlank { it.projectName } }
+            .values
+            .map { group ->
+                val sample = group.first()
+                val sched = group.sumOf { it.totalScheduled }
+                val real = group.sumOf { it.totalRealized }
+                val out = group.sumOf { it.totalOutstanding }
+                val terms = group.sumOf { it.totalTerms }
+                val rate = if (sched > 0.0) (real / sched) * 100.0 else 0.0
+                val share = ((sched / totalAll) * 100.0).toFloat()
+                ProjectAnalyticsItem(
+                    projectNo = sample.projectNo,
+                    projectName = sample.projectName.trim().ifBlank { "Proyek Lainnya" },
+                    unitCount = group.size,
+                    termCount = terms,
+                    scheduled = sched,
+                    realized = real,
+                    outstanding = out,
+                    collectionRate = (rate * 10.0).roundToLong() / 10.0,
+                    sharePercent = (share * 10f).toInt() / 10f,
+                    color = TanriseColors.TealPrimary
+                )
+            }
+            .sortedByDescending { it.scheduled }
+            .mapIndexed { idx, item ->
+                item.copy(color = projectPalette[idx % projectPalette.size])
+            }
+    }
+
+    fun buildCategoryAnalytics(debtors: List<SalesDebtorDto>): List<CategoryAnalyticsItem> {
+        val allSchedules = debtors.flatMap { it.schedules }
+        if (allSchedules.isEmpty()) return emptyList()
+
+        return allSchedules
+            .groupBy { it.category?.trim().orEmpty().ifBlank { "Lainnya" } }
+            .map { (cat, list) ->
+                val sched = list.sumOf { it.totalAmt }
+                val real = list.sumOf { it.allocationAmt }
+                val cash = list.sumOf { it.cashRealizedAmt }
+                val out = list.sumOf { it.balAmt }
+                val rate = if (sched > 0.0) (real / sched) * 100.0 else 0.0
+                CategoryAnalyticsItem(
+                    category = cat,
+                    termCount = list.size,
+                    scheduled = sched,
+                    realized = real,
+                    cashRealized = cash,
+                    outstanding = out,
+                    collectionRate = (rate * 10.0).roundToLong() / 10.0,
+                    color = categoryColors[cat] ?: Color(0xFF64748B)
+                )
+            }
+            .sortedByDescending { it.scheduled }
+    }
+
+    fun buildMonthlyTrend(debtors: List<SalesDebtorDto>): List<MonthlyCollectionPoint> {
+        val schedulesByMonth = debtors
+            .flatMap { it.schedules }
+            .mapNotNull { sched ->
+                val month = extractMonth(sched.dueDate) ?: return@mapNotNull null
+                month to sched
+            }
+            .groupBy({ it.first }, { it.second })
+
+        return monthLabels.map { (mNum, label) ->
+            val list = schedulesByMonth[mNum].orEmpty()
+            val schedMillions = list.sumOf { it.totalAmt } / 1_000_000.0
+            val realMillions = list.sumOf { it.allocationAmt } / 1_000_000.0
+            MonthlyCollectionPoint(
+                monthNumber = mNum,
+                label = label,
+                scheduledMillions = schedMillions,
+                realizedMillions = realMillions,
+                termCount = list.size
+            )
+        }
+    }
+
+    private fun extractMonth(dateStr: String?): Int? {
+        if (dateStr.isNullOrBlank() || dateStr.length < 7) return null
+        val part = dateStr.substring(5, 7).toIntOrNull() ?: return null
+        return part.takeIf { it in 1..12 }
+    }
+
+    fun formatRupiah(amount: Double, concise: Boolean = false): String {
+        return SalesDummyData.formatRupiah(amount.roundToLong(), concise = concise)
+    }
+
+    fun formatPercent(value: Double): String {
+        return String.format(Locale.forLanguageTag("id-ID"), "%.1f%%", value)
+    }
+
+    fun formatDateSlash(dateStr: String?): String {
+        val raw = dateStr?.trim().orEmpty()
+        if (raw.length >= 10 && raw[4] == '-' && raw[7] == '-') {
+            val yyyy = raw.substring(0, 4)
+            val mm = raw.substring(5, 7)
+            val dd = raw.substring(8, 10)
+            return "$dd/$mm/$yyyy"
+        }
+        return raw.ifBlank { "-" }
+    }
+
+    fun formatDateReadable(dateStr: String?): String {
+        val raw = dateStr?.trim().orEmpty()
+        if (raw.length >= 10 && raw[4] == '-' && raw[7] == '-') {
+            val yyyy = raw.substring(0, 4)
+            val monthNum = raw.substring(5, 7).toIntOrNull()
+            val dayNum = raw.substring(8, 10).toIntOrNull()
+            val monthName = monthShortNames[monthNum]
+            if (monthName != null && dayNum != null) {
+                return "$dayNum $monthName $yyyy"
+            }
+        }
+        return raw.ifBlank { "-" }
+    }
+
+    fun formatMonthYear(dateStr: String?): String {
+        val raw = dateStr?.trim().orEmpty()
+        if (raw.length >= 7 && raw[4] == '-') {
+            val yyyy = raw.substring(0, 4)
+            val monthNum = raw.substring(5, 7).toIntOrNull()
+            val monthName = monthFullNames[monthNum]
+            if (monthName != null) {
+                return "$monthName $yyyy"
+            }
+        }
+        return ""
+    }
+}
+
+object IfcaSmartSearchHelper {
+
+    private val punctuationRegex = Regex("[^a-z0-9\\s]+")
+    private val whitespaceRegex = Regex("\\s+")
+
+    fun filterAndRank(
+        items: List<SalesDebtorDto>,
+        rawQuery: String
+    ): List<SalesDebtorDto> {
+        val normalizedQuery = normalize(rawQuery)
+        if (normalizedQuery.isBlank()) return items
+
+        val tokens = normalizedQuery.split(" ").filter { it.isNotBlank() }
+        if (tokens.isEmpty()) return items
+
+        val compactQuery = normalizedQuery.replace(" ", "")
+
+        return items.mapNotNull { item ->
+            val score = scoreMatch(item, normalizedQuery, compactQuery, tokens)
+            if (score > 0) item to score else null
+        }
+            .sortedByDescending { it.second }
+            .map { it.first }
+    }
+
+    private fun scoreMatch(
+        item: SalesDebtorDto,
+        normalizedQuery: String,
+        compactQuery: String,
+        tokens: List<String>
+    ): Int {
+        val normalizedCustomer = normalize(item.customerName)
+        val compactCustomer = normalizedCustomer.replace(" ", "")
+        val normalizedProject = normalize(item.projectName)
+        val normalizedLot = normalize(item.lotNo)
+        val normalizedAcct = normalize(item.debtorAcct)
+
+        val scheduleDescs = item.schedules.joinToString(" ") {
+            "${it.descs} ${it.category} ${it.orNo.orEmpty()} ${it.creditDoc.orEmpty()}"
+        }
+
+        val searchableFields = listOf(
+            item.customerName,
+            item.projectName,
+            item.lotNo,
+            item.debtorAcct,
+            item.entityName.orEmpty(),
+            item.clusterName.orEmpty(),
+            item.overallStatusLabel,
+            item.startDate.orEmpty(),
+            item.endDate.orEmpty(),
+            scheduleDescs
+        )
+
+        val normalizedJoined = searchableFields.joinToString(" ") { normalize(it) }
+        val compactJoined = normalizedJoined.replace(" ", "")
+        val words = normalizedJoined.split(" ").filter { it.isNotBlank() }.distinct()
+
+        var totalScore = 0
+        for (token in tokens) {
+            val tokenScore = when {
+                normalizedCustomer.contains(token) -> 120
+                compactCustomer.contains(token) -> 100
+                normalizedLot.contains(token) || normalizedAcct.contains(token) -> 95
+                normalizedProject.contains(token) -> 80
+                normalizedJoined.contains(token) -> 60
+                compactJoined.contains(token) -> 50
+                token.length >= 4 && matchesFuzzyWord(token, words) -> 25
+                else -> 0
+            }
+            if (tokenScore == 0) return 0
+            totalScore += tokenScore
+        }
+
+        if (normalizedCustomer.contains(normalizedQuery) || compactCustomer.contains(compactQuery)) {
+            totalScore += 200
+        }
+        if (normalizedCustomer.startsWith(normalizedQuery)) {
+            totalScore += 100
+        }
+
+        return totalScore
+    }
+
+    private fun matchesFuzzyWord(token: String, words: List<String>): Boolean {
+        val maxDistance = if (token.length >= 7) 2 else 1
+        return words.any { word ->
+            if (abs(word.length - token.length) > maxDistance) {
+                false
+            } else {
+                levenshtein(token, word) <= maxDistance
+            }
+        }
+    }
+
+    internal fun normalize(text: String): String {
+        return text
+            .lowercase()
+            .replace(punctuationRegex, " ")
+            .replace(whitespaceRegex, " ")
+            .trim()
+    }
+
+    private fun levenshtein(a: String, b: String): Int {
+        if (a == b) return 0
+        if (a.isEmpty()) return b.length
+        if (b.isEmpty()) return a.length
+
+        var prev = IntArray(b.length + 1) { it }
+        var curr = IntArray(b.length + 1)
+
+        for (i in 1..a.length) {
+            curr[0] = i
+            for (j in 1..b.length) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                curr[j] = min(
+                    min(curr[j - 1] + 1, prev[j] + 1),
+                    prev[j - 1] + cost
+                )
+            }
+            val tmp = prev
+            prev = curr
+            curr = tmp
+        }
+        return prev[b.length]
+    }
+}

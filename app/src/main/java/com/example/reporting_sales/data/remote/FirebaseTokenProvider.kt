@@ -3,10 +3,12 @@ package com.example.reporting_sales.data.remote
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Interceptor
 import okhttp3.Response
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Provides Firebase ID Tokens (JWT) for authenticating future GET requests
@@ -48,7 +50,11 @@ class FirebaseAuthInterceptor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val originalRequest = chain.request()
         val token = runCatching {
-            runBlocking { tokenProvider.getIdToken(forceRefresh = false) }
+            runBlocking {
+                withTimeoutOrNull(5.seconds) {
+                    tokenProvider.getIdToken(forceRefresh = false)
+                }
+            }
         }.getOrNull()
 
         val authenticatedRequest = if (!token.isNullOrBlank()) {

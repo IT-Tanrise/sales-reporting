@@ -9,16 +9,24 @@ val TealSoft = Color(0xFF78C7BF)
 val TealMintSurface = Color(0xFFE6F4F2)
 
 object TanriseColors {
-    val Background = Color(0xFFF4F8F7)
+    val Background = Color(0xFFEEF3F2)
     val CardSurface = Color(0xFFFFFFFF)
-    val SubSurface = Color(0xFFEDF5F4)
-    val Border = Color(0xFFDCE7E5)
+    val SubSurface = Color(0xFFE7EFEF)
+    val Border = Color(0xFFD5E3E0)
+    val ModalBorder = Color(0xFF9AC2BD)
 
-    val TealDark = Color(0xFF08564E)
+    val TealDeepest = Color(0xFF053832)
+    val TealDark = Color(0xFF0A5C53)
     val TealPrimary = Color(0xFF0B7066)
-    val TealAccent = Color(0xFF149B8E)
+    val TealAccent = Color(0xFF107E73)
     val TealSoft = Color(0xFF78C7BF)
     val TealTint = Color(0xFFE0F2F0)
+
+    val GoldAccent = Color(0xFFD4AF37)
+    val GoldSoft = Color(0xFFFDE68A)
+
+    val SoftMintPanel = Color(0xFFF3FAF8)
+    val SoftMintBorder = Color(0xFFCDE7E2)
 
     val TextPrimary = Color(0xFF1E293B)
     val TextSecondary = Color(0xFF586574)
