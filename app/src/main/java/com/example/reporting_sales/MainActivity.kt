@@ -34,6 +34,14 @@ class MainActivity : ComponentActivity() {
                     if (isAuthenticated) {
                         SalesDashboardScreen(
                             userEmail = authState.userEmail,
+                            userDisplayName = authState.userDisplayName,
+                            avatarUri = authState.avatarUri,
+                            isUpdatingProfile = authState.isUpdatingProfile,
+                            profileMessage = authState.profileMessage,
+                            onUpdateDisplayName = authViewModel::updateDisplayName,
+                            onUpdateAvatar = authViewModel::updateAvatar,
+                            onRemoveAvatar = authViewModel::removeAvatar,
+                            onClearProfileMessage = authViewModel::clearProfileMessage,
                             onSignOut = authViewModel::signOut
                         )
                     } else {

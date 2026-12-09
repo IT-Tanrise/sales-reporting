@@ -169,6 +169,21 @@ object IfcaDashboardAggregator {
             if (it.schedules.isNotEmpty()) it.schedules.size else it.totalTerms
         }
 
+        val matchingHeaderProjects = header.projectBreakdown.filter { pb ->
+            (filter.entityCd.isNullOrBlank() || pb.entityCd.trim().equals(filter.entityCd.trim(), ignoreCase = true)) &&
+                (filter.projectNo.isNullOrBlank() || pb.projectNo.trim().equals(filter.projectNo.trim(), ignoreCase = true))
+        }
+        val projectStockMap = matchingHeaderProjects
+            .filter { it.totalStock != null }
+            .associateBy { "${it.entityCd.trim()}|${it.projectNo.trim()}" }
+        val resolvedTotalStock = when {
+            filter.entityCd.isNullOrBlank() && filter.projectNo.isNullOrBlank() && header.summary.totalStock != null ->
+                header.summary.totalStock
+            matchingHeaderProjects.any { it.totalStock != null } ->
+                matchingHeaderProjects.sumOf { it.totalStock ?: 0 }
+            else -> null
+        }
+
         val recomputedSummary = SalesReportSummary(
             totalScheduled = totalScheduled,
             totalRealized = totalRealized,
@@ -179,6 +194,7 @@ object IfcaDashboardAggregator {
             cashCollectionRate = (cashCollectionRate * 10.0).roundToLong() / 10.0,
             totalCustomers = distinctCustomers,
             totalUnits = filteredDebtors.size,
+            totalStock = resolvedTotalStock,
             totalSchedules = totalSchedulesCount,
             lastSyncedAt = header.summary.lastSyncedAt ?: header.meta.lastSyncedAt,
             lastSyncedLabel = header.summary.lastSyncedLabel ?: header.meta.lastSyncedLabel
@@ -203,12 +219,14 @@ object IfcaDashboardAggregator {
                 val out = group.sumOf { it.totalOutstanding }
                 val cashReal = group.sumOf { it.totalCashRealized }
                 val cashOut = group.sumOf { it.totalCashOutstanding }
+                val stock = projectStockMap["${sample.entityCd.trim()}|${sample.projectNo.trim()}"]?.totalStock
                 ProjectBreakdownDto(
                     projectNo = sample.projectNo,
                     projectName = sample.projectName.trim().ifBlank { "Proyek Lainnya" },
                     entityCd = sample.entityCd,
                     entityName = sample.entityName,
                     unitCount = group.size,
+                    totalStock = stock,
                     totalScheduled = sched,
                     totalRealized = real,
                     totalOutstanding = out,
@@ -279,7 +297,13 @@ object IfcaDashboardAggregator {
                     outstanding = item.totalOutstanding,
                     collectionRate = (item.collectionRate * 10.0).roundToLong() / 10.0,
                     sharePercent = (share * 10f).toInt() / 10f,
-                    color = projectPalette[idx % projectPalette.size]
+                    color = projectPalette[idx % projectPalette.size],
+                    entityCd = item.entityCd.trim(),
+                    entityName = item.entityName?.replace("\r", "")?.replace("\n", " ")?.trim().orEmpty(),
+                    cashRealized = item.totalCashRealized,
+                    cashOutstanding = (item.totalScheduled - item.totalCashRealized).coerceAtLeast(0.0),
+                    cashCollectionRate = (item.cashCollectionRate * 10.0).roundToLong() / 10.0,
+                    stockCount = item.totalStock
                 )
             }
     }
@@ -314,8 +338,11 @@ object IfcaDashboardAggregator {
                 val sched = group.sumOf { it.totalScheduled }
                 val real = group.sumOf { it.totalRealized }
                 val out = group.sumOf { it.totalOutstanding }
+                val cashReal = group.sumOf { it.totalCashRealized }
+                val cashOut = (sched - cashReal).coerceAtLeast(0.0)
                 val terms = group.sumOf { it.totalTerms }
                 val rate = if (sched > 0.0) (real / sched) * 100.0 else 0.0
+                val cashRate = if (sched > 0.0) (cashReal / sched) * 100.0 else 0.0
                 val share = ((sched / totalAll) * 100.0).toFloat()
                 ProjectAnalyticsItem(
                     projectNo = sample.projectNo,
@@ -327,7 +354,12 @@ object IfcaDashboardAggregator {
                     outstanding = out,
                     collectionRate = (rate * 10.0).roundToLong() / 10.0,
                     sharePercent = (share * 10f).toInt() / 10f,
-                    color = TanriseColors.TealPrimary
+                    color = TanriseColors.TealPrimary,
+                    entityCd = sample.entityCd.trim(),
+                    entityName = sample.entityName?.replace("\r", "")?.replace("\n", " ")?.trim().orEmpty(),
+                    cashRealized = cashReal,
+                    cashOutstanding = cashOut,
+                    cashCollectionRate = (cashRate * 10.0).roundToLong() / 10.0
                 )
             }
             .sortedByDescending { it.scheduled }
@@ -375,12 +407,14 @@ object IfcaDashboardAggregator {
             val list = schedulesByMonth[mNum].orEmpty()
             val schedMillions = list.sumOf { it.totalAmt } / 1_000_000.0
             val realMillions = list.sumOf { it.allocationAmt } / 1_000_000.0
+            val cashRealMillions = list.sumOf { it.cashRealizedAmt } / 1_000_000.0
             MonthlyCollectionPoint(
                 monthNumber = mNum,
                 label = label,
                 scheduledMillions = schedMillions,
                 realizedMillions = realMillions,
-                termCount = list.size
+                termCount = list.size,
+                cashRealizedMillions = cashRealMillions
             )
         }
     }
@@ -568,5 +602,46 @@ object IfcaSmartSearchHelper {
             curr = tmp
         }
         return prev[b.length]
+    }
+}
+
+/**
+ * Pembatasan sementara (hardcode) agar hanya menampilkan data dan filter
+ * dari proyek / BU Grand Sunrise dan Taman Dayu saja.
+ */
+object IfcaProjectWhitelist {
+    private val tamanDayuRegex = Regex("taman\\s*dayu", RegexOption.IGNORE_CASE)
+    private val grandSunriseRegex = Regex("grand\\s*sunrise", RegexOption.IGNORE_CASE)
+
+    fun matchesName(raw: String?): Boolean {
+        val text = raw?.trim().orEmpty()
+        if (text.isBlank()) return false
+        return tamanDayuRegex.containsMatchIn(text) || grandSunriseRegex.containsMatchIn(text)
+    }
+
+    fun isAllowedProject(
+        projectName: String?,
+        entityCd: String? = null,
+        entityName: String? = null
+    ): Boolean {
+        if (matchesName(projectName) || matchesName(entityName)) return true
+        return entityCd?.trim() == "0033"
+    }
+
+    fun isAllowedDebtor(debtor: SalesDebtorDto): Boolean =
+        isAllowedProject(
+            projectName = debtor.projectName,
+            entityCd = debtor.entityCd,
+            entityName = debtor.entityName
+        )
+
+    fun isAllowedEntity(
+        entityCd: String?,
+        entityName: String?,
+        allowedEntityCodesFromProjects: Set<String> = emptySet()
+    ): Boolean {
+        val cd = entityCd?.trim().orEmpty()
+        if (matchesName(entityName) || cd == "0033") return true
+        return cd.isNotBlank() && allowedEntityCodesFromProjects.any { it.equals(cd, ignoreCase = true) }
     }
 }

@@ -1,7 +1,9 @@
 package com.example.reporting_sales
 
 import com.example.reporting_sales.data.IfcaDashboardAggregator
+import com.example.reporting_sales.data.IfcaDashboardUiState
 import com.example.reporting_sales.data.IfcaFilterState
+import com.example.reporting_sales.data.IfcaProjectWhitelist
 import com.example.reporting_sales.data.IfcaSmartSearchHelper
 import com.example.reporting_sales.data.PaymentStatusType
 import com.example.reporting_sales.data.remote.SalesDebtorDto
@@ -9,6 +11,7 @@ import com.example.reporting_sales.data.remote.SalesFiltersResponse
 import com.example.reporting_sales.data.remote.SalesReportResponse
 import com.example.reporting_sales.data.remote.SalesReportSummary
 import com.example.reporting_sales.data.remote.SalesScheduleDto
+import com.example.reporting_sales.ui.components.buildProjectDeepDetailMetrics
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import org.junit.Assert.assertEquals
@@ -473,5 +476,180 @@ class IfcaDashboardAggregatorTest {
         assertEquals(1, lunasDebtors.size)
         assertEquals("DB-2", lunasDebtors.single().debtorAcct)
         assertEquals(600_000_000.0, lunasResp.summary.totalRealized, 0.01)
+    }
+
+    @Test
+    fun whitelistRestrictsToGrandSunriseAndTamanDayu() {
+        assertTrue(IfcaProjectWhitelist.isAllowedProject("THE TAMAN DAYU", "0033", "PT TAMAN DAYU"))
+        assertTrue(IfcaProjectWhitelist.isAllowedProject("ELEVARE BOULEVARD", "0033", "PT TAMAN DAYU"))
+        assertTrue(IfcaProjectWhitelist.isAllowedProject("27. GRAND SUNRISE", "0027", "PT JAYA"))
+        assertFalse(IfcaProjectWhitelist.isAllowedProject("TRITON POINT", "0004", "PT MILLENIUM"))
+        assertFalse(IfcaProjectWhitelist.isAllowedProject("KYO SOCIETY", "0034", "PT TANRISE"))
+
+        val tdDebtor = sampleDebtor(
+            debtorAcct = "TD-1",
+            customerName = "ANDI",
+            projectNo = "0033010",
+            projectName = "ELEVARE BOULEVARD"
+        ).copy(entityCd = "0033", entityName = "PT TAMAN DAYU")
+        val gsDebtor = sampleDebtor(
+            debtorAcct = "GS-1",
+            customerName = "BUDI",
+            projectNo = "0027001",
+            projectName = "27. GRAND SUNRISE"
+        ).copy(entityCd = "0027", entityName = "PT SUNRISE")
+        val otherDebtor = sampleDebtor(
+            debtorAcct = "OT-1",
+            customerName = "CICI",
+            projectNo = "0034001",
+            projectName = "KYO SOCIETY"
+        ).copy(entityCd = "0034", entityName = "PT TANRISE")
+
+        assertTrue(IfcaProjectWhitelist.isAllowedDebtor(tdDebtor))
+        assertTrue(IfcaProjectWhitelist.isAllowedDebtor(gsDebtor))
+        assertFalse(IfcaProjectWhitelist.isAllowedDebtor(otherDebtor))
+
+        assertTrue(IfcaProjectWhitelist.isAllowedEntity("0033", "PT TAMAN DAYU", setOf("0027")))
+        assertTrue(IfcaProjectWhitelist.isAllowedEntity("0027", "PT SUNRISE", setOf("0027")))
+        assertFalse(IfcaProjectWhitelist.isAllowedEntity("0034", "PT TANRISE", setOf("0027", "0033")))
+    }
+
+    @Test
+    fun projectAnalyticsMatchesSalesEqualsCashInPlusUnpaid() {
+        val debtors = listOf(
+            sampleDebtor(
+                debtorAcct = "TD-OVER",
+                customerName = "OVERPAY BUYER",
+                projectNo = "0033010",
+                projectName = "THE TAMAN DAYU",
+                scheduled = 10_000_000_000.0,
+                realized = 10_230_000_000.0,
+                outstanding = 0.0
+            ).copy(
+                entityCd = "0033",
+                entityName = "PT TAMAN DAYU",
+                totalCashRealized = 10_230_000_000.0,
+                totalCashOutstanding = 0.0
+            ),
+            sampleDebtor(
+                debtorAcct = "TD-UNPAID",
+                customerName = "UNPAID BUYER",
+                projectNo = "0033010",
+                projectName = "THE TAMAN DAYU",
+                scheduled = 15_840_000_000.0,
+                realized = 13_990_000_000.0,
+                outstanding = 1_850_000_000.0
+            ).copy(
+                entityCd = "0033",
+                entityName = "PT TAMAN DAYU",
+                totalCashRealized = 8_900_000_000.0,
+                totalCashOutstanding = 6_940_000_000.0
+            )
+        )
+
+        val analytics = IfcaDashboardAggregator.buildProjectAnalytics(debtors)
+        val project = analytics.single()
+        assertEquals(25_840_000_000.0, project.scheduled, 0.01)
+        assertEquals(19_130_000_000.0, project.cashRealized, 0.01)
+        assertEquals(6_710_000_000.0, project.cashOutstanding, 0.01)
+        assertEquals(project.scheduled, project.cashRealized + project.cashOutstanding, 0.01)
+    }
+
+    @Test
+    fun projectDeepDetailMetricsComputesTerminsOverdueKprAndClusters() {
+        val debtors = listOf(
+            sampleDebtor(
+                debtorAcct = "TD-01",
+                customerName = "BUYER 1",
+                projectNo = "0033010",
+                projectName = "THE TAMAN DAYU",
+                status = "sebagian",
+                scheduled = 1_500_000_000.0,
+                realized = 1_000_000_000.0,
+                outstanding = 500_000_000.0,
+                schedules = listOf(
+                    SalesScheduleDto(
+                        seqNo = 1,
+                        category = "DP",
+                        dueDate = "2026-01-10",
+                        totalAmt = 500_000_000.0,
+                        allocationAmt = 500_000_000.0,
+                        balAmt = 0.0,
+                        cashRealizedAmt = 500_000_000.0,
+                        cashBalAmt = 0.0,
+                        status = "lunas"
+                    ),
+                    SalesScheduleDto(
+                        seqNo = 2,
+                        category = "KPR",
+                        dueDate = "2026-03-01",
+                        totalAmt = 500_000_000.0,
+                        allocationAmt = 500_000_000.0,
+                        balAmt = 0.0,
+                        cashRealizedAmt = 200_000_000.0,
+                        cashBalAmt = 300_000_000.0,
+                        bankLoanFlag = "Y",
+                        financierCd = "BCA",
+                        status = "lunas"
+                    ),
+                    SalesScheduleDto(
+                        seqNo = 3,
+                        category = "Installment",
+                        dueDate = "2026-02-01",
+                        totalAmt = 500_000_000.0,
+                        allocationAmt = 0.0,
+                        balAmt = 500_000_000.0,
+                        cashRealizedAmt = 0.0,
+                        cashBalAmt = 500_000_000.0,
+                        status = "belum_bayar"
+                    )
+                )
+            ).copy(
+                entityCd = "0033",
+                entityName = "PT TAMAN DAYU",
+                clusterName = "Cluster Meranti",
+                totalCashRealized = 700_000_000.0,
+                totalCashOutstanding = 800_000_000.0
+            )
+        )
+
+        val state = IfcaDashboardUiState(
+            isLoading = false,
+            debtors = debtors
+        )
+
+        val detail = buildProjectDeepDetailMetrics(
+            state = state,
+            entityCd = "0033",
+            entityName = "PT Taman Dayu",
+            projectNo = "0033010",
+            projectName = "The Taman Dayu",
+            todayYmd = "2026-04-01"
+        )
+
+        assertEquals(1_500_000_000.0, detail.sales, 0.01)
+        assertEquals(700_000_000.0, detail.cashIn, 0.01)
+        assertEquals(800_000_000.0, detail.belumTerbayar, 0.01)
+        assertEquals(500_000_000.0, detail.belumBayarTagihan, 0.01)
+        assertEquals(300_000_000.0, detail.menungguCair, 0.01)
+
+        assertEquals(3, detail.totalTerms)
+        assertEquals(2, detail.paidTermsCount)
+        assertEquals(1, detail.unpaidTermsCount)
+        assertEquals(2, detail.overdueTermsCount)
+        assertEquals(800_000_000.0, detail.overdueTermsAmount, 0.01)
+        assertEquals(1, detail.waitingDisbursementTermsCount)
+        assertEquals(300_000_000.0, detail.waitingDisbursementAmount, 0.01)
+
+        assertEquals(1, detail.kprTermsCount)
+        assertEquals(500_000_000.0, detail.kprTotalAmount, 0.01)
+        assertEquals(200_000_000.0, detail.kprCashRealized, 0.01)
+        assertEquals(300_000_000.0, detail.kprWaitingAmount, 0.01)
+        assertEquals("BCA", detail.bankBreakdown.single().bankCode)
+        assertEquals("Cluster Meranti", detail.clusterMetrics.single().clusterName)
+        assertEquals(1, detail.debtors.size)
+        assertEquals(3, detail.debtors.single().schedules.size)
+        assertEquals("2026-04-01", detail.todayYmd)
+        assertTrue(detail.monthlyActivity.isNotEmpty())
     }
 }

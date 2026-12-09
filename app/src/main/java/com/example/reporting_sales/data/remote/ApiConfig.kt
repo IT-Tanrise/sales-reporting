@@ -19,7 +19,7 @@ enum class ApiEnvironment {
  */
 object ApiConfig {
 
-    val CURRENT_ENV: ApiEnvironment = ApiEnvironment.DEVELOPMENT
+    val CURRENT_ENV: ApiEnvironment = ApiEnvironment.PRODUCTION
 
     // Base URL untuk development lokal
     const val DEV_BASE_URL: String = "http://127.0.0.1:8000/"
@@ -27,8 +27,8 @@ object ApiConfig {
     // Fallback otomatis untuk Android Emulator jika 127.0.0.1:8000 belum di-adb-reverse
     const val EMULATOR_FALLBACK_URL: String = "http://10.0.2.2:8000/"
 
-    // Base URL untuk production (ganti dengan IP atau domain server production)
-    const val PROD_BASE_URL: String = "http://192.168.1.100:8000/"
+    // Base URL untuk production (domain server Laravel production)
+    const val PROD_BASE_URL: String = "https://time.tanrise.id/"
 
     val BASE_URL: String
         get() = normalizeBaseUrl(

@@ -45,7 +45,7 @@ interface SalesApiService {
             OkHttpClient.Builder()
                 .addInterceptor(FirebaseAuthInterceptor())
                 .addInterceptor(logger)
-                .connectTimeout(5, TimeUnit.SECONDS)
+                .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(60, TimeUnit.SECONDS)
                 .writeTimeout(25, TimeUnit.SECONDS)
                 .build()

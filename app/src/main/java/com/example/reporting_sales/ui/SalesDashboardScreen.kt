@@ -1,5 +1,9 @@
 package com.example.reporting_sales.ui
 
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -8,27 +12,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -37,10 +35,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,9 +43,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -65,20 +61,19 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.reporting_sales.R
-import com.example.reporting_sales.data.IfcaSmartSearchHelper
-import com.example.reporting_sales.data.remote.SalesDebtorDto
-import com.example.reporting_sales.ui.components.IfcaAnalyticsCard
+import com.example.reporting_sales.ui.components.DetailDrillStep
+import com.example.reporting_sales.ui.components.EntityPickerFullPageDialog
+import com.example.reporting_sales.ui.components.ExecutiveAccountTab
+import com.example.reporting_sales.ui.components.ExecutiveBottomGlassDock
+import com.example.reporting_sales.ui.components.ExecutiveDetailTab
+import com.example.reporting_sales.ui.components.ExecutiveReportTab
+import com.example.reporting_sales.ui.components.ExecutiveTab
+import com.example.reporting_sales.ui.components.GlassAmbientBackground
+import com.example.reporting_sales.ui.components.GlassSurfaceCard
 import com.example.reporting_sales.ui.components.IfcaCategoryPickerDialog
-import com.example.reporting_sales.ui.components.IfcaDebtorDetailDialog
-import com.example.reporting_sales.ui.components.IfcaDebtorRowItem
-import com.example.reporting_sales.ui.components.IfcaExecutiveHeader
-import com.example.reporting_sales.ui.components.IfcaFilterBar
-import com.example.reporting_sales.ui.components.IfcaHeroCard
 import com.example.reporting_sales.ui.components.IfcaMonthPickerDialog
 import com.example.reporting_sales.ui.components.IfcaProjectPickerDialog
-import com.example.reporting_sales.ui.components.IfcaRekapDialog
 import com.example.reporting_sales.ui.components.IfcaStatusPickerDialog
-import com.example.reporting_sales.ui.components.IfcaStatusQuickRow
 import com.example.reporting_sales.ui.components.IfcaYearPickerDialog
 import com.example.reporting_sales.ui.theme.TanriseColors
 
@@ -86,403 +81,297 @@ import com.example.reporting_sales.ui.theme.TanriseColors
 fun SalesDashboardScreen(
     viewModel: IfcaDashboardViewModel = viewModel(),
     userEmail: String = "",
+    userDisplayName: String = "",
+    avatarUri: String? = null,
+    isUpdatingProfile: Boolean = false,
+    profileMessage: String? = null,
+    onUpdateDisplayName: (String) -> Unit = {},
+    onUpdateAvatar: (Uri) -> Unit = {},
+    onRemoveAvatar: () -> Unit = {},
+    onClearProfileMessage: () -> Unit = {},
     onSignOut: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    var searchQuery by remember { mutableStateOf("") }
-    var showAllDebtors by remember { mutableStateOf(false) }
+    var selectedTab by rememberSaveable { mutableStateOf(ExecutiveTab.REPORT) }
+    var detailStep by rememberSaveable { mutableStateOf(DetailDrillStep.SELECT_BU) }
+    var detailEntityCd by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailEntityName by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailProjectNo by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailProjectName by rememberSaveable { mutableStateOf<String?>(null) }
 
+    var showEntitySheet by remember { mutableStateOf(false) }
     var showYearPicker by remember { mutableStateOf(false) }
     var showMonthPicker by remember { mutableStateOf(false) }
     var showProjectPicker by remember { mutableStateOf(false) }
     var showStatusPicker by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
-    var showRekapDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
-    var selectedDebtor by remember { mutableStateOf<SalesDebtorDto?>(null) }
 
-    val filteredDebtors = remember(state.debtors, searchQuery) {
-        IfcaSmartSearchHelper.filterAndRank(state.debtors, searchQuery)
+    val anyModalOpen = showEntitySheet ||
+        showYearPicker ||
+        showMonthPicker ||
+        showProjectPicker ||
+        showStatusPicker ||
+        showCategoryPicker ||
+        showLogoutDialog
+
+    val activeEntityProjects = remember(
+        state.allProjects,
+        state.filterOptions.projects,
+        state.filterState.entityCd
+    ) {
+        val base = state.filterOptions.projects.ifEmpty { state.allProjects }
+        val cd = state.filterState.entityCd
+        if (cd.isNullOrBlank()) {
+            base
+        } else {
+            base.filter { it.entityCd.trim().equals(cd.trim(), ignoreCase = true) }
+                .ifEmpty { base }
+        }
     }
 
-    val displayedDebtors = remember(filteredDebtors, showAllDebtors, searchQuery) {
-        if (showAllDebtors || searchQuery.isNotBlank()) {
-            filteredDebtors
+    BackHandler(enabled = selectedTab != ExecutiveTab.REPORT) {
+        if (selectedTab == ExecutiveTab.DETAIL) {
+            when (detailStep) {
+                DetailDrillStep.PROJECT_DETAIL -> {
+                    detailStep = DetailDrillStep.SELECT_PROJECT
+                }
+                DetailDrillStep.SELECT_PROJECT -> {
+                    detailStep = DetailDrillStep.SELECT_BU
+                    detailEntityCd = null
+                    detailEntityName = null
+                    detailProjectNo = null
+                    detailProjectName = null
+                }
+                DetailDrillStep.SELECT_BU -> {
+                    selectedTab = ExecutiveTab.REPORT
+                }
+            }
         } else {
-            filteredDebtors.take(15)
+            selectedTab = ExecutiveTab.REPORT
         }
     }
 
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
-            .background(TanriseColors.Background),
-        containerColor = TanriseColors.Background,
+            .background(Color(0xFFF3F8F6)),
+        containerColor = Color(0xFFF3F8F6),
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
-        if (state.isLoading && state.debtors.isEmpty() && state.errorMessage == null) {
+        GlassAmbientBackground(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-                    .background(TanriseColors.Background),
-                contentAlignment = Alignment.Center
-            ) {
-                Card(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, TanriseColors.Border),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-                    modifier = Modifier.padding(horizontal = 32.dp)
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 26.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(68.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(TanriseColors.SoftMintPanel)
-                                .border(1.dp, TanriseColors.GoldAccent.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
-                                .padding(12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_tanrise_logo),
-                                contentDescription = "Tanrise Property Logo",
-                                modifier = Modifier.size(44.dp)
-                            )
+                    .then(
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && anyModalOpen) {
+                            Modifier.blur(12.dp)
+                        } else {
+                            Modifier
                         }
-                        CircularProgressIndicator(
-                            color = TanriseColors.TealDark,
-                            strokeWidth = 3.dp,
-                            modifier = Modifier.size(30.dp)
-                        )
-                        Text(
-                            text = "Memuat data Sales Report IFCA...",
-                            color = TanriseColors.TextPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
+                    )
             ) {
-                // Pinned Executive Top Header Bar
-                IfcaExecutiveHeader(
-                    userEmail = userEmail,
-                    isRefreshing = state.isRefreshing,
-                    isLoadingPages = state.isLoadingPages,
-                    isOfflineData = state.isOfflineData,
-                    isFirestoreFallback = state.isFirestoreFallback,
-                    hasError = state.errorMessage != null,
-                    loadedPages = state.loadedPages,
-                    totalPages = state.totalPages,
-                    totalUnits = state.summary.totalUnits,
-                    onRefreshClick = viewModel::refresh,
-                    onRekapClick = { showRekapDialog = true },
-                    onLogoutClick = { showLogoutDialog = true }
-                )
-
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .navigationBarsPadding(),
-                    contentPadding = PaddingValues(bottom = 36.dp)
-                ) {
-                    // 1. Filter Bar
-                    item {
-                        IfcaFilterBar(
-                            filterState = state.filterState,
-                            onYearClick = { showYearPicker = true },
-                            onMonthClick = { showMonthPicker = true },
-                            onProjectClick = { showProjectPicker = true },
-                            onStatusClick = { showStatusPicker = true },
-                            onCategoryClick = { showCategoryPicker = true },
-                            onResetClick = viewModel::resetFilters
-                        )
-                    }
-
-                    // Backup Notice Banner (when IFCA API is unreachable and backup data is shown)
-                    state.offlineNoticeMessage?.let { offlineMsg ->
-                        item {
-                            Spacer(modifier = Modifier.height(4.dp))
+                val offlineBannerComposable: (@Composable () -> Unit)? =
+                    state.offlineNoticeMessage?.let { msg ->
+                        {
                             OfflineCacheBannerCard(
                                 isFirestoreFallback = state.isFirestoreFallback,
                                 lastSyncedWib = state.lastSyncedLocalLabel,
-                                message = offlineMsg,
+                                message = msg,
                                 isRefreshing = state.isRefreshing,
                                 onRetry = viewModel::refresh
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
                         }
                     }
-
-                    // Error Banner (when truly offline or both IFCA & backup fail)
-                    state.errorMessage?.let { errMsg ->
-                        item {
-                            Spacer(modifier = Modifier.height(4.dp))
+                val errorBannerComposable: (@Composable () -> Unit)? =
+                    state.errorMessage?.let { msg ->
+                        {
                             ErrorBannerCard(
-                                message = errMsg,
+                                message = msg,
                                 onRetry = viewModel::refresh
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
                         }
                     }
 
-                    // 2. Executive Hero Card
-                    item {
-                        IfcaHeroCard(state = state)
-                    }
+                val showInitialBlockingLoader = state.isLoading &&
+                    state.debtors.isEmpty() &&
+                    state.errorMessage == null &&
+                    selectedTab != ExecutiveTab.ACCOUNT
 
-                    // 3. Status Quick Filter Cards (Lunas / Sebagian / Belum Bayar)
-                    if (state.statusMetrics.isNotEmpty()) {
-                        item {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            IfcaStatusQuickRow(
-                                metrics = state.statusMetrics,
-                                selectedStatus = state.filterState.status,
-                                isPartialSync = state.isLoadingPages,
-                                onStatusToggle = { statusApi -> viewModel.selectStatus(statusApi) }
-                            )
-                        }
-                    }
-
-                    // 4. Tabbed Analytics Card (Proyek / Termin / Bulanan)
-                    item {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        IfcaAnalyticsCard(
-                            projects = state.projectAnalytics,
-                            categories = state.categoryAnalytics,
-                            monthlyTrend = state.monthlyTrend,
-                            selectedProjectNo = state.filterState.projectNo,
-                            isPartialSync = state.isLoadingPages,
-                            onProjectClick = { projectNo, projectName ->
-                                viewModel.selectProject(projectNo, projectName)
-                            },
-                            onCategoryClick = { cat ->
-                                viewModel.selectCategory(cat)
-                            }
-                        )
-                    }
-
-                    // 5. Unit List Header + Smart Search
-                    item {
-                        Spacer(modifier = Modifier.height(18.dp))
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
+                if (showInitialBlockingLoader) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 32.dp)
+                            .padding(bottom = 84.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        GlassSurfaceCard(
+                            cornerRadius = 26.dp,
+                            alpha = 0.88f
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 12.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(TanriseColors.TealDark),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Receipt,
-                                            contentDescription = null,
-                                            tint = TanriseColors.GoldSoft,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                    Column {
-                                        Text(
-                                            text = "Daftar Unit & Tagihan",
-                                            color = TanriseColors.TextPrimary,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 15.sp
-                                        )
-                                        Text(
-                                            text = "Ketuk unit untuk lihat rincian termin & realisasi",
-                                            color = TanriseColors.TextMuted,
-                                            fontSize = 11.sp
-                                        )
-                                    }
-                                }
-
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(TanriseColors.TealTint)
-                                        .border(1.dp, TanriseColors.SoftMintBorder, RoundedCornerShape(9.dp))
-                                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                                        .size(68.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(TanriseColors.SoftMintPanel)
+                                        .border(
+                                            1.dp,
+                                            TanriseColors.GoldAccent.copy(alpha = 0.55f),
+                                            RoundedCornerShape(18.dp)
+                                        )
+                                        .padding(12.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = "${filteredDebtors.size} Unit",
-                                        color = TanriseColors.TealDark,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_tanrise_logo),
+                                        contentDescription = "Tanrise Property Logo",
+                                        modifier = Modifier.size(44.dp)
                                     )
                                 }
-                            }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = Color.White,
-                                shadowElevation = 2.dp
-                            ) {
-                                OutlinedTextField(
-                                    value = searchQuery,
-                                    onValueChange = { searchQuery = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    placeholder = {
-                                        Text(
-                                            text = "Cari customer, unit/lot, proyek, atau debitur...",
-                                            color = TanriseColors.TextMuted,
-                                            fontSize = 12.sp
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.Search,
-                                            contentDescription = "Search",
-                                            tint = TanriseColors.TealPrimary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    trailingIcon = {
-                                        if (searchQuery.isNotEmpty()) {
-                                            IconButton(onClick = { searchQuery = "" }) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Close,
-                                                    contentDescription = "Hapus pencarian",
-                                                    tint = TanriseColors.TextSecondary,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = TanriseColors.TealPrimary,
-                                        unfocusedBorderColor = TanriseColors.Border,
-                                        focusedContainerColor = Color.White,
-                                        unfocusedContainerColor = Color.White,
-                                        focusedTextColor = TanriseColors.TextPrimary,
-                                        unfocusedTextColor = TanriseColors.TextPrimary,
-                                        cursorColor = TanriseColors.TealPrimary
-                                    ),
-                                    singleLine = true
-                                )
-                            }
-
-                            if (searchQuery.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = "Ditemukan ${filteredDebtors.size} unit cocok untuk \"$searchQuery\"",
+                                CircularProgressIndicator(
                                     color = TanriseColors.TealDark,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    strokeWidth = 3.dp,
+                                    modifier = Modifier.size(30.dp)
                                 )
-                            }
-                        }
-                    }
-
-                    // 6. Empty State or Debtor Rows
-                    if (displayedDebtors.isEmpty() && state.errorMessage == null) {
-                        item {
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp),
-                                shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color.White),
-                                border = BorderStroke(1.dp, TanriseColors.Border),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                            ) {
                                 Text(
-                                    text = if (searchQuery.isNotBlank()) {
-                                        "Tidak ada unit yang cocok dengan \"$searchQuery\" pada filter aktif."
-                                    } else {
-                                        "Belum ada data unit pada kombinasi filter yang dipilih."
-                                    },
-                                    color = TanriseColors.TextSecondary,
-                                    fontSize = 12.sp,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(22.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        itemsIndexed(
-                            items = displayedDebtors,
-                            key = { idx, it -> "$idx-${it.entityCd}-${it.projectNo}-${it.debtorAcct}-${it.lotNo}" }
-                        ) { idx, debtor ->
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                                IfcaDebtorRowItem(
-                                    debtor = debtor,
-                                    rowNumber = idx + 1,
-                                    onClick = { selectedDebtor = debtor }
+                                    text = "Memuat ringkasan ${state.filterState.entityLabel ?: "Semua BU / PT"}...",
+                                    color = TanriseColors.TextPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center
                                 )
                             }
                         }
                     }
+                } else {
+                    Crossfade(
+                        targetState = selectedTab,
+                        label = "executive_tab_switch"
+                    ) { tab ->
+                        when (tab) {
+                            ExecutiveTab.REPORT -> {
+                                ExecutiveReportTab(
+                                    userEmail = userEmail,
+                                    userDisplayName = userDisplayName,
+                                    avatarUri = avatarUri,
+                                    state = state,
+                                    onOpenEntitySheet = { showEntitySheet = true },
+                                    onRefreshClick = viewModel::refresh,
+                                    onOpenYearPicker = { showYearPicker = true },
+                                    onOpenMonthPicker = { showMonthPicker = true },
+                                    onOpenProjectPicker = { showProjectPicker = true },
+                                    onOpenStatusPicker = { showStatusPicker = true },
+                                    onOpenCategoryPicker = { showCategoryPicker = true },
+                                    onResetFilters = viewModel::resetFilters,
+                                    offlineBanner = offlineBannerComposable,
+                                    errorBanner = errorBannerComposable
+                                )
+                            }
 
-                    // 7. Show More Toggle
-                    if (filteredDebtors.size > 15 && searchQuery.isBlank()) {
-                        item {
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                OutlinedButton(
-                                    onClick = { showAllDebtors = !showAllDebtors },
-                                    shape = RoundedCornerShape(14.dp),
-                                    border = BorderStroke(1.dp, TanriseColors.TealPrimary),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = Color.White,
-                                        contentColor = TanriseColors.TealDark
-                                    )
-                                ) {
-                                    Text(
-                                        text = if (showAllDebtors) {
-                                            "Tampilkan 15 Teratas"
-                                        } else {
-                                            "Tampilkan Semua (${filteredDebtors.size} unit)"
-                                        },
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp
-                                    )
-                                }
+                            ExecutiveTab.DETAIL -> {
+                                ExecutiveDetailTab(
+                                    state = state,
+                                    currentStep = detailStep,
+                                    selectedEntityCd = detailEntityCd,
+                                    selectedEntityName = detailEntityName,
+                                    selectedProjectNo = detailProjectNo,
+                                    selectedProjectName = detailProjectName,
+                                    onSelectBu = { cd, name ->
+                                        detailEntityCd = cd
+                                        detailEntityName = name
+                                        detailProjectNo = null
+                                        detailProjectName = null
+                                        detailStep = DetailDrillStep.SELECT_PROJECT
+                                        viewModel.ensureEntityScopeForDetail(cd, name)
+                                    },
+                                    onSelectProject = { projNo, projName ->
+                                        detailProjectNo = projNo
+                                        detailProjectName = projName
+                                        detailStep = DetailDrillStep.PROJECT_DETAIL
+                                    },
+                                    onBackToBuList = {
+                                        detailStep = DetailDrillStep.SELECT_BU
+                                        detailEntityCd = null
+                                        detailEntityName = null
+                                        detailProjectNo = null
+                                        detailProjectName = null
+                                    },
+                                    onBackToProjectList = {
+                                        detailStep = DetailDrillStep.SELECT_PROJECT
+                                    },
+                                    onRefreshClick = viewModel::refresh,
+                                    onYearClick = { showYearPicker = true },
+                                    onMonthClick = { showMonthPicker = true },
+                                    onStatusClick = { showStatusPicker = true },
+                                    onCategoryClick = { showCategoryPicker = true },
+                                    onResetClick = viewModel::resetFilters,
+                                    offlineBanner = offlineBannerComposable
+                                )
+                            }
+
+                            ExecutiveTab.ACCOUNT -> {
+                                ExecutiveAccountTab(
+                                    userEmail = userEmail,
+                                    userDisplayName = userDisplayName,
+                                    avatarUri = avatarUri,
+                                    isUpdatingProfile = isUpdatingProfile,
+                                    profileMessage = profileMessage,
+                                    onUpdateDisplayName = onUpdateDisplayName,
+                                    onUpdateAvatar = onUpdateAvatar,
+                                    onRemoveAvatar = onRemoveAvatar,
+                                    onClearProfileMessage = onClearProfileMessage,
+                                    onLogoutClick = { showLogoutDialog = true }
+                                )
                             }
                         }
                     }
                 }
+
+                // Centered 3-Tab Frosted Glass Capsule (Report | Detail | Account)
+                ExecutiveBottomGlassDock(
+                    selectedTab = selectedTab,
+                    onSelectTab = { newTab ->
+                        if (newTab == ExecutiveTab.DETAIL && selectedTab != ExecutiveTab.DETAIL) {
+                            detailStep = DetailDrillStep.SELECT_BU
+                            detailEntityCd = null
+                            detailEntityName = null
+                            detailProjectNo = null
+                            detailProjectName = null
+                        }
+                        selectedTab = newTab
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
             }
         }
 
-        // Dialogs
+        // Full-Page Choose BU Pop-Up with Full-Bleed Image Cards
+        if (showEntitySheet) {
+            EntityPickerFullPageDialog(
+                entities = state.allEntities.ifEmpty { state.filterOptions.entities },
+                allProjects = state.allProjects.ifEmpty { state.filterOptions.projects },
+                selectedEntityCd = state.filterState.entityCd,
+                onSelectEntity = { cd, label ->
+                    viewModel.selectEntity(cd, label)
+                },
+                onDismiss = { showEntitySheet = false }
+            )
+        }
+
+        // Filter & Detail Dialogs
         if (showYearPicker) {
             IfcaYearPickerDialog(
                 years = state.filterOptions.years,
@@ -502,7 +391,7 @@ fun SalesDashboardScreen(
 
         if (showProjectPicker) {
             IfcaProjectPickerDialog(
-                projects = state.filterOptions.projects,
+                projects = activeEntityProjects,
                 selectedProjectNo = state.filterState.projectNo,
                 onSelect = viewModel::selectProject,
                 onDismiss = { showProjectPicker = false }
@@ -524,20 +413,6 @@ fun SalesDashboardScreen(
                 selectedCategory = state.filterState.category,
                 onSelect = viewModel::selectCategory,
                 onDismiss = { showCategoryPicker = false }
-            )
-        }
-
-        if (showRekapDialog) {
-            IfcaRekapDialog(
-                state = state,
-                onDismiss = { showRekapDialog = false }
-            )
-        }
-
-        selectedDebtor?.let { debtor ->
-            IfcaDebtorDetailDialog(
-                debtor = debtor,
-                onDismiss = { selectedDebtor = null }
             )
         }
 

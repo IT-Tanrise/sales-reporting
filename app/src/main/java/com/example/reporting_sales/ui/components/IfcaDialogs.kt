@@ -1,6 +1,8 @@
 package com.example.reporting_sales.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,14 +12,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -28,11 +34,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.AllInclusive
+import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.PendingActions
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,13 +69,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -73,7 +94,43 @@ import com.example.reporting_sales.data.remote.ProjectOptionDto
 import com.example.reporting_sales.data.remote.SalesDebtorDto
 import com.example.reporting_sales.data.remote.SalesScheduleDto
 import com.example.reporting_sales.data.remote.StatusOptionDto
+import com.example.reporting_sales.ui.theme.Reporting_salesTheme
 import com.example.reporting_sales.ui.theme.TanriseColors
+
+/**
+ * Pemetaan foto/render proyek untuk Filter Proyek (card bergambar).
+ * Cara menambahkan foto proyek:
+ * 1. Taruh file gambar (jpg / png / webp) ke folder: app/src/main/res/drawable/
+ * 2. Hubungkan `projectNo` atau kata kunci `projectName` ke `R.drawable.nama_file` di bawah ini.
+ */
+@DrawableRes
+fun resolveProjectPhotoRes(
+    projectNo: String,
+    projectName: String,
+    entityCd: String = ""
+): Int? {
+    val code = projectNo.trim().uppercase()
+    val entity = entityCd.trim().uppercase()
+    val name = projectName.trim().lowercase()
+    val tamanDayuGallery = listOf(
+        R.drawable.bu_taman_dayu,
+        R.drawable.proj_taman_dayu_cluster,
+        R.drawable.proj_taman_dayu_villas
+    )
+    return when {
+        name.contains("grand sunrise") || name.contains("grandsunrise") ->
+            R.drawable.proj_grand_sunrise
+        name.contains("elevare") || name.contains("villa") || name.contains("hill") ->
+            R.drawable.proj_taman_dayu_villas
+        name.contains("cluster") ->
+            R.drawable.proj_taman_dayu_cluster
+        name.contains("taman dayu") || name.contains("tamandayu") ->
+            R.drawable.bu_taman_dayu
+        entity == "0033" || code.startsWith("0033") ->
+            tamanDayuGallery[((code + name).hashCode() and 0x7fffffff) % tamanDayuGallery.size]
+        else -> null
+    }
+}
 
 @Composable
 fun IfcaDebtorDetailDialog(
@@ -1095,6 +1152,10 @@ private fun ScheduleDetailCard(
     }
 }
 
+// =====================================================================
+// EXECUTIVE CARD-BASED FILTER PICKERS (Tahun, Bulan, Status, Skema, Proyek)
+// =====================================================================
+
 @Composable
 fun IfcaYearPickerDialog(
     years: List<Int>,
@@ -1102,16 +1163,56 @@ fun IfcaYearPickerDialog(
     onSelect: (Int?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    SimpleOptionPickerDialog(
+    ExecutiveFilterCardDialog(
+        eyebrow = "FILTER PERIODE",
         title = "Pilih Tahun Jatuh Tempo",
-        options = listOf<Pair<Int?, String>>(null to "Semua Tahun") + years.map { it to it.toString() },
-        selectedKey = selectedYear,
-        onSelect = {
-            onSelect(it)
-            onDismiss()
-        },
         onDismiss = onDismiss
-    )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ExecutiveAllHeroFilterCard(
+                title = "Semua Tahun",
+                subtitle = "Tampilkan seluruh histori transaksi",
+                icon = Icons.Default.AllInclusive,
+                isSelected = selectedYear == null,
+                onClick = {
+                    onSelect(null)
+                    onDismiss()
+                }
+            )
+
+            years.chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    pair.forEach { yr ->
+                        ExecutiveGridOptionCard(
+                            title = yr.toString(),
+                            subtitle = "Tahun $yr",
+                            badgeText = if (yr == 2026) "Berjalan" else null,
+                            icon = Icons.Default.CalendarToday,
+                            accentColor = TanriseColors.TealPrimary,
+                            isSelected = selectedYear == yr,
+                            onClick = {
+                                onSelect(yr)
+                                onDismiss()
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (pair.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1120,19 +1221,114 @@ fun IfcaMonthPickerDialog(
     onSelect: (Int?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val months = listOf<Pair<Int?, String>>(null to "Semua Bulan") + (1..12).map { m ->
-        m to monthLabelFull(m)
-    }
-    SimpleOptionPickerDialog(
-        title = "Pilih Bulan",
-        options = months,
-        selectedKey = selectedMonth,
-        onSelect = {
-            onSelect(it)
-            onDismiss()
-        },
+    ExecutiveFilterCardDialog(
+        eyebrow = "FILTER PERIODE",
+        title = "Pilih Bulan Jatuh Tempo",
         onDismiss = onDismiss
-    )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ExecutiveAllHeroFilterCard(
+                title = "Semua Bulan (Jan – Des)",
+                subtitle = "Gabungkan seluruh 12 bulan dalam setahun",
+                icon = Icons.Default.DateRange,
+                isSelected = selectedMonth == null,
+                onClick = {
+                    onSelect(null)
+                    onDismiss()
+                }
+            )
+
+            (1..12).chunked(3).forEach { rowMonths ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowMonths.forEach { m ->
+                        val isSelected = selectedMonth == m
+                        val quarter = "Q${((m - 1) / 3) + 1}"
+                        val monthNum = m.toString().padStart(2, '0')
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable {
+                                    onSelect(m)
+                                    onDismiss()
+                                },
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.Transparent,
+                            shadowElevation = if (isSelected) 6.dp else 2.dp,
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) TanriseColors.GoldSoft else TanriseColors.SoftMintBorder
+                            )
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        if (isSelected) {
+                                            Brush.linearGradient(
+                                                listOf(TanriseColors.TealDeepest, TanriseColors.TealDark)
+                                            )
+                                        } else {
+                                            Brush.linearGradient(
+                                                listOf(Color.White, Color(0xFFF6FAF9))
+                                            )
+                                        }
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 11.dp)
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(
+                                                    if (isSelected) Color(0x33FDE68A) else TanriseColors.SoftMintPanel
+                                                )
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = monthNum,
+                                                color = if (isSelected) TanriseColors.GoldSoft else TanriseColors.TealPrimary,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.ExtraBold
+                                            )
+                                        }
+                                        Text(
+                                            text = quarter,
+                                            color = if (isSelected) Color(0xFFA7F3D0) else TanriseColors.TextMuted,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    Text(
+                                        text = monthLabelFull(m),
+                                        color = if (isSelected) Color.White else TanriseColors.TextPrimary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1142,19 +1338,134 @@ fun IfcaStatusPickerDialog(
     onSelect: (String?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val options = listOf<Pair<String?, String>>(null to "Semua Status") + statuses.map {
-        it.value to it.label
-    }
-    SimpleOptionPickerDialog(
+    ExecutiveFilterCardDialog(
+        eyebrow = "FILTER STATUS",
         title = "Pilih Status Pembayaran",
-        options = options,
-        selectedKey = selectedStatus,
-        onSelect = {
-            onSelect(it)
-            onDismiss()
-        },
         onDismiss = onDismiss
-    )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ExecutiveAllHeroFilterCard(
+                title = "Semua Status",
+                subtitle = "Gabungkan unit Lunas, Cicilan & Belum Bayar",
+                icon = Icons.Default.AllInclusive,
+                isSelected = selectedStatus == null,
+                onClick = {
+                    onSelect(null)
+                    onDismiss()
+                }
+            )
+
+            statuses.forEach { statusOpt ->
+                val pType = PaymentStatusType.fromRaw(statusOpt.value)
+                val isSelected = selectedStatus == statusOpt.value
+                val (icon, desc) = when (pType) {
+                    PaymentStatusType.LUNAS -> Icons.Default.CheckCircle to "Seluruh tagihan sudah terbayar penuh"
+                    PaymentStatusType.SEBAGIAN -> Icons.Default.Schedule to "Sudah ada pembayaran bertahap / cicilan"
+                    PaymentStatusType.BELUM_BAYAR -> Icons.Default.PendingActions to "Belum ada realisasi pembayaran masuk"
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable {
+                            onSelect(statusOpt.value)
+                            onDismiss()
+                        },
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.Transparent,
+                    shadowElevation = if (isSelected) 7.dp else 2.dp,
+                    border = BorderStroke(
+                        width = if (isSelected) 2.dp else 1.dp,
+                        color = if (isSelected) TanriseColors.GoldSoft else pType.color.copy(alpha = 0.28f)
+                    )
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                if (isSelected) {
+                                    Brush.linearGradient(
+                                        listOf(TanriseColors.TealDeepest, TanriseColors.TealDark)
+                                    )
+                                } else {
+                                    Brush.linearGradient(
+                                        listOf(Color.White, pType.bgColor.copy(alpha = 0.65f))
+                                    )
+                                }
+                            )
+                            .padding(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isSelected) Color(0x28FFFFFF) else pType.bgColor)
+                                    .border(
+                                        1.dp,
+                                        if (isSelected) TanriseColors.GoldSoft.copy(alpha = 0.7f) else pType.color.copy(alpha = 0.35f),
+                                        RoundedCornerShape(12.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (isSelected) TanriseColors.GoldSoft else pType.color,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = statusOpt.label,
+                                    color = if (isSelected) Color.White else TanriseColors.TextPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    text = desc,
+                                    color = if (isSelected) Color(0xFFCCFBF1) else TanriseColors.TextSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
+
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(TanriseColors.GoldSoft),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = TanriseColors.TealDeepest,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1164,23 +1475,422 @@ fun IfcaCategoryPickerDialog(
     onSelect: (String?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val options = listOf<Pair<String?, String>>(null to "Semua Kategori Termin") + categories.map {
-        it to it
-    }
-    SimpleOptionPickerDialog(
-        title = "Pilih Kategori Termin",
-        options = options,
-        selectedKey = selectedCategory,
-        onSelect = {
-            onSelect(it)
-            onDismiss()
-        },
+    ExecutiveFilterCardDialog(
+        eyebrow = "FILTER SKEMA",
+        title = "Pilih Skema / Kategori Termin",
         onDismiss = onDismiss
-    )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ExecutiveAllHeroFilterCard(
+                title = "Semua Skema Pembayaran",
+                subtitle = "KPR, Installment, DP, Cash & lainnya",
+                icon = Icons.Default.AllInclusive,
+                isSelected = selectedCategory == null,
+                onClick = {
+                    onSelect(null)
+                    onDismiss()
+                }
+            )
+
+            categories.chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    pair.forEach { cat ->
+                        val lower = cat.lowercase()
+                        val (icon, accent) = when {
+                            "kpr" in lower || "bank" in lower -> Icons.Default.AccountBalance to TanriseColors.InfoBlue
+                            "install" in lower || "cicil" in lower -> Icons.Default.CreditCard to TanriseColors.TealPrimary
+                            "dp" in lower || "uang muka" in lower -> Icons.Default.Payments to TanriseColors.Amber
+                            "cash" in lower || "tunai" in lower -> Icons.Default.Payments to TanriseColors.Positive
+                            else -> Icons.Default.Layers to TanriseColors.TealDark
+                        }
+                        ExecutiveGridOptionCard(
+                            title = cat,
+                            subtitle = "Skema $cat",
+                            badgeText = null,
+                            icon = icon,
+                            accentColor = accent,
+                            isSelected = selectedCategory == cat,
+                            onClick = {
+                                onSelect(cat)
+                                onDismiss()
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (pair.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
+private fun ExecutiveFilterCardDialog(
+    eyebrow: String,
+    title: String,
+    onDismiss: () -> Unit,
+    bodyContent: @Composable () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .heightIn(max = 580.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = Color(0xFFF3F8F6),
+            shadowElevation = 24.dp,
+            border = BorderStroke(1.dp, TanriseColors.ModalBorder)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    TanriseColors.TealDeepest,
+                                    TanriseColors.TealDark,
+                                    TanriseColors.TealAccent
+                                )
+                            )
+                        )
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = eyebrow,
+                                color = TanriseColors.GoldSoft,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.9.sp
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = title,
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 17.sp
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Color(0x24FFFFFF))
+                                .border(1.dp, Color(0x44FFFFFF), CircleShape)
+                                .clickable(onClick = onDismiss),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Tutup",
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    TanriseColors.TealDark,
+                                    TanriseColors.GoldAccent,
+                                    TanriseColors.TealDark
+                                )
+                            )
+                        )
+                )
+
+                Box(modifier = Modifier.weight(1f, fill = false)) {
+                    bodyContent()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExecutiveAllHeroFilterCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = Color.Transparent,
+        shadowElevation = if (isSelected) 8.dp else 3.dp,
+        border = BorderStroke(
+            width = if (isSelected) 2.dp else 1.dp,
+            color = if (isSelected) TanriseColors.GoldSoft else TanriseColors.SoftMintBorder
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    if (isSelected) {
+                        Brush.linearGradient(
+                            listOf(Color(0xFF042F2A), TanriseColors.TealDark, Color(0xFF149B8E))
+                        )
+                    } else {
+                        Brush.linearGradient(
+                            listOf(Color.White, Color(0xFFEAF7F4))
+                        )
+                    }
+                )
+                .padding(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isSelected) Color(0x28FFFFFF) else TanriseColors.TealTint)
+                        .border(
+                            1.dp,
+                            if (isSelected) TanriseColors.GoldSoft.copy(alpha = 0.7f) else TanriseColors.SoftMintBorder,
+                            RoundedCornerShape(12.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (isSelected) TanriseColors.GoldSoft else TanriseColors.TealDark,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = title,
+                        color = if (isSelected) Color.White else TanriseColors.TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = subtitle,
+                        color = if (isSelected) Color(0xFFCCFBF1) else TanriseColors.TextSecondary,
+                        fontSize = 11.sp
+                    )
+                }
+
+                if (isSelected) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(TanriseColors.GoldSoft)
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "Aktif",
+                            color = TanriseColors.TealDeepest,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExecutiveGridOptionCard(
+    title: String,
+    subtitle: String,
+    badgeText: String?,
+    icon: ImageVector,
+    accentColor: Color,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = Color.Transparent,
+        shadowElevation = if (isSelected) 7.dp else 2.dp,
+        border = BorderStroke(
+            width = if (isSelected) 2.dp else 1.dp,
+            color = if (isSelected) TanriseColors.GoldSoft else TanriseColors.SoftMintBorder
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    if (isSelected) {
+                        Brush.linearGradient(
+                            listOf(TanriseColors.TealDeepest, TanriseColors.TealDark)
+                        )
+                    } else {
+                        Brush.linearGradient(
+                            listOf(Color.White, Color(0xFFF6FAF9))
+                        )
+                    }
+                )
+                .padding(13.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isSelected) Color(0x28FFFFFF) else accentColor.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (isSelected) TanriseColors.GoldSoft else accentColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(TanriseColors.GoldSoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = TanriseColors.TealDeepest,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    } else if (!badgeText.isNullOrBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(TanriseColors.SoftMintPanel)
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = badgeText,
+                                color = TanriseColors.TealDark,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = title,
+                        color = if (isSelected) Color.White else TanriseColors.TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        color = if (isSelected) Color(0xFFCCFBF1) else TanriseColors.TextMuted,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+// =====================================================================
+// FULL-PAGE PHOTO CARD DECK FOR PROYEK PICKER
+// =====================================================================
+
+private data class ProjectCardPalette(
+    val startColor: Color,
+    val endColor: Color,
+    val accentColor: Color
+)
+
+private val projectCardPalettes = listOf(
+    ProjectCardPalette(Color(0xFF053B33), Color(0xFF0E7469), Color(0xFF5EEAD4)),
+    ProjectCardPalette(Color(0xFF0F3556), Color(0xFF0369A1), Color(0xFF7DD3FC)),
+    ProjectCardPalette(Color(0xFF283618), Color(0xFF4F772D), Color(0xFFBEF264)),
+    ProjectCardPalette(Color(0xFF422C12), Color(0xFFB45309), Color(0xFFFDE68A)),
+    ProjectCardPalette(Color(0xFF312E5B), Color(0xFF4F46E5), Color(0xFFA5B4FC))
+)
+
+@Composable
 fun IfcaProjectPickerDialog(
+    projects: List<ProjectOptionDto>,
+    selectedProjectNo: String?,
+    onSelect: (projectNo: String?, projectLabel: String?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color(0xFFF3F8F6)
+        ) {
+            ProjectPickerFullPageContent(
+                projects = projects,
+                selectedProjectNo = selectedProjectNo,
+                onSelect = onSelect,
+                onDismiss = onDismiss
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProjectPickerFullPageContent(
     projects: List<ProjectOptionDto>,
     selectedProjectNo: String?,
     onSelect: (projectNo: String?, projectLabel: String?) -> Unit,
@@ -1203,34 +1913,20 @@ fun IfcaProjectPickerDialog(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .heightIn(max = 600.dp),
-            shape = RoundedCornerShape(26.dp),
-            color = TanriseColors.Background,
-            shadowElevation = 24.dp,
-            border = BorderStroke(1.dp, TanriseColors.ModalBorder)
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                // VIP Gradient Header
-                Box(
+    GlassAmbientBackground(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = Color.White.copy(alpha = 0.88f),
+                shadowElevation = 6.dp,
+                border = BorderStroke(0.8.dp, Color.White)
+            ) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    TanriseColors.TealDeepest,
-                                    TanriseColors.TealDark,
-                                    TanriseColors.TealAccent
-                                )
-                            )
-                        )
-                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                        .statusBarsPadding()
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1240,68 +1936,46 @@ fun IfcaProjectPickerDialog(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "FILTER PROYEK",
-                                color = TanriseColors.GoldSoft,
+                                color = TanriseColors.TealPrimary,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.8.sp
+                                letterSpacing = 0.9.sp
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "Pilih Proyek (${displayableProjects.size})",
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 17.sp
+                                color = TanriseColors.TextPrimary,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
+
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
-                                .background(Color(0x24FFFFFF))
-                                .border(1.dp, Color(0x44FFFFFF), CircleShape)
+                                .background(Color.White)
+                                .border(1.dp, TanriseColors.Border, CircleShape)
                                 .clickable(onClick = onDismiss),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Tutup",
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
+                                tint = TanriseColors.TextPrimary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-                }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    TanriseColors.TealDark,
-                                    TanriseColors.GoldAccent,
-                                    TanriseColors.TealDark
-                                )
-                            )
-                        )
-                )
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth(),
                         placeholder = {
                             Text(
-                                "Cari nama atau kode proyek...",
-                                fontSize = 12.sp,
-                                color = TanriseColors.TextMuted
+                                text = "Cari nama proyek, kode proyek, atau BU...",
+                                color = TanriseColors.TextMuted,
+                                fontSize = 12.sp
                             )
                         },
                         leadingIcon = {
@@ -1309,7 +1983,7 @@ fun IfcaProjectPickerDialog(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = null,
                                 tint = TanriseColors.TealPrimary,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         },
                         trailingIcon = {
@@ -1318,77 +1992,85 @@ fun IfcaProjectPickerDialog(
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "Hapus",
-                                        tint = TanriseColors.TextSecondary,
+                                        tint = TanriseColors.TextMuted,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
                         },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = TanriseColors.TealPrimary,
-                            unfocusedBorderColor = TanriseColors.Border,
+                            unfocusedBorderColor = TanriseColors.SoftMintBorder,
                             focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color(0xFFF8FCFB),
                             focusedTextColor = TanriseColors.TextPrimary,
                             unfocusedTextColor = TanriseColors.TextPrimary
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                        singleLine = true
                     )
+                }
+            }
 
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.weight(1f, fill = false)
-                    ) {
-                        item {
-                            OptionRow(
-                                label = "Semua Proyek",
-                                subLabel = "Tampilkan seluruh proyek aktif",
-                                isSelected = selectedProjectNo == null,
-                                onClick = {
-                                    onSelect(null, null)
-                                    onDismiss()
-                                }
-                            )
-                        }
-                        itemsIndexed(
-                            items = filtered,
-                            key = { idx, it -> "$idx-${it.entityCd}-${it.projectNo}" }
-                        ) { _, proj ->
-                            val cleanName = proj.projectName.trim()
-                            OptionRow(
-                                label = cleanName,
-                                subLabel = "Kode: ${proj.projectNo} • Entitas ${proj.entityCd}",
-                                isSelected = selectedProjectNo == proj.projectNo,
-                                onClick = {
-                                    onSelect(proj.projectNo, cleanName)
-                                    onDismiss()
-                                }
-                            )
-                        }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding(),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                if (query.isBlank()) {
+                    item(key = "all-projects-hero") {
+                        AllProjectsHeroCard(
+                            projectCount = displayableProjects.size,
+                            isSelected = selectedProjectNo == null,
+                            onClick = {
+                                onSelect(null, null)
+                                onDismiss()
+                            }
+                        )
                     }
                 }
 
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Color.White,
-                    shadowElevation = 8.dp
-                ) {
-                    Column {
-                        HorizontalDivider(color = TanriseColors.Border)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            Button(
-                                onClick = onDismiss,
-                                colors = ButtonDefaults.buttonColors(containerColor = TanriseColors.TealDark),
-                                shape = RoundedCornerShape(12.dp)
+                itemsIndexed(
+                    items = filtered,
+                    key = { idx, it -> "$idx-${it.entityCd}-${it.projectNo}" }
+                ) { idx, proj ->
+                    val cleanName = proj.projectName.trim()
+                    val palette = projectCardPalettes[idx % projectCardPalettes.size]
+                    ProjectPhotoCard(
+                        project = proj,
+                        cleanName = cleanName,
+                        palette = palette,
+                        isSelected = selectedProjectNo == proj.projectNo,
+                        onClick = {
+                            onSelect(proj.projectNo, cleanName)
+                            onDismiss()
+                        }
+                    )
+                }
+
+                if (filtered.isEmpty()) {
+                    item(key = "empty-projects") {
+                        GlassSurfaceCard {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text("Tutup", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(
+                                    text = "Proyek tidak ditemukan",
+                                    color = TanriseColors.TextPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Coba kata kunci nama atau kode proyek lain.",
+                                    color = TanriseColors.TextMuted,
+                                    fontSize = 12.sp
+                                )
                             }
                         }
                     }
@@ -1399,196 +2081,314 @@ fun IfcaProjectPickerDialog(
 }
 
 @Composable
-private fun <T> SimpleOptionPickerDialog(
-    title: String,
-    options: List<Pair<T, String>>,
-    selectedKey: T,
-    onSelect: (T) -> Unit,
-    onDismiss: () -> Unit
-) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.9f)
-                .heightIn(max = 520.dp),
-            shape = RoundedCornerShape(26.dp),
-            color = TanriseColors.Background,
-            shadowElevation = 24.dp,
-            border = BorderStroke(1.dp, TanriseColors.ModalBorder)
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    TanriseColors.TealDeepest,
-                                    TanriseColors.TealDark,
-                                    TanriseColors.TealAccent
-                                )
-                            )
-                        )
-                        .padding(horizontal = 20.dp, vertical = 16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "FILTER LAPORAN",
-                                color = TanriseColors.GoldSoft,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.8.sp
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = title,
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 16.sp
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(Color(0x24FFFFFF))
-                                .border(1.dp, Color(0x44FFFFFF), CircleShape)
-                                .clickable(onClick = onDismiss),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Tutup",
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    TanriseColors.TealDark,
-                                    TanriseColors.GoldAccent,
-                                    TanriseColors.TealDark
-                                )
-                            )
-                        )
-                )
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    options.forEach { (key, label) ->
-                        OptionRow(
-                            label = label,
-                            subLabel = null,
-                            isSelected = key == selectedKey,
-                            onClick = { onSelect(key) }
-                        )
-                    }
-                }
-
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Color.White,
-                    shadowElevation = 8.dp
-                ) {
-                    Column {
-                        HorizontalDivider(color = TanriseColors.Border)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            Button(
-                                onClick = onDismiss,
-                                colors = ButtonDefaults.buttonColors(containerColor = TanriseColors.TealDark),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Text("Tutup", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OptionRow(
-    label: String,
-    subLabel: String?,
+private fun AllProjectsHeroCard(
+    projectCount: Int,
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    Row(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isSelected) TanriseColors.SoftMintPanel else Color.White)
-            .border(
-                width = if (isSelected) 1.5.dp else 1.dp,
-                color = if (isSelected) TanriseColors.TealPrimary else TanriseColors.Border,
-                shape = RoundedCornerShape(14.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .height(126.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
+        color = Color.Transparent,
+        shadowElevation = if (isSelected) 12.dp else 6.dp,
+        border = BorderStroke(
+            width = if (isSelected) 2.5.dp else 1.2.dp,
+            color = if (isSelected) TanriseColors.GoldSoft else Color(0x66D4AF37)
+        )
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                color = if (isSelected) TanriseColors.TealDark else TanriseColors.TextPrimary,
-                fontSize = 13.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (!subLabel.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(1.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            Color(0xFF042F2A),
+                            TanriseColors.TealDark,
+                            Color(0xFF149B8E)
+                        )
+                    )
+                )
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    color = Color(0x2CD4AF37),
+                    radius = size.height * 0.72f,
+                    center = Offset(size.width * 0.90f, size.height * 0.20f)
+                )
+                drawCircle(
+                    color = Color(0x16FFFFFF),
+                    radius = size.height * 0.50f,
+                    center = Offset(size.width * 0.70f, size.height * 0.95f)
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(14.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0x66042F2A))
+                    .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Apartment,
+                        contentDescription = null,
+                        tint = TanriseColors.GoldSoft,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = "$projectCount Proyek Aktif",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+
+            if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(14.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(TanriseColors.GoldSoft)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = TanriseColors.TealDeepest,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "Aktif",
+                            color = TanriseColors.TealDeepest,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
                 Text(
-                    text = subLabel,
-                    color = TanriseColors.TextMuted,
-                    fontSize = 10.sp
+                    text = "Semua Proyek",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    text = "Tampilkan seluruh proyek pada BU aktif",
+                    color = Color(0xFFCCFBF1),
+                    fontSize = 11.sp
                 )
             }
         }
-        if (isSelected) {
-            Spacer(modifier = Modifier.width(8.dp))
+    }
+}
+
+@Composable
+private fun ProjectPhotoCard(
+    project: ProjectOptionDto,
+    cleanName: String,
+    palette: ProjectCardPalette,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val photoRes = remember(project.projectNo, cleanName, project.entityCd) {
+        resolveProjectPhotoRes(project.projectNo, cleanName, project.entityCd)
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(164.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
+        color = Color.Transparent,
+        shadowElevation = if (isSelected) 12.dp else 5.dp,
+        border = BorderStroke(
+            width = if (isSelected) 2.5.dp else 1.dp,
+            color = if (isSelected) TanriseColors.GoldSoft else Color.White.copy(alpha = 0.85f)
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.linearGradient(
+                        listOf(palette.startColor, palette.endColor)
+                    )
+                )
+        ) {
+            if (photoRes != null) {
+                Image(
+                    painter = painterResource(id = photoRes),
+                    contentDescription = cleanName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    // Sunlit architectural halo
+                    drawCircle(
+                        color = palette.accentColor.copy(alpha = 0.22f),
+                        radius = size.height * 0.68f,
+                        center = Offset(size.width * 0.86f, size.height * 0.22f)
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.07f),
+                        radius = size.height * 0.42f,
+                        center = Offset(size.width * 0.14f, size.height * 0.90f)
+                    )
+                    // Modern property towers silhouette
+                    val baseY = size.height * 0.82f
+                    val towerSpecs = listOf(
+                        0.60f to 0.28f,
+                        0.68f to 0.56f,
+                        0.76f to 0.44f,
+                        0.84f to 0.64f,
+                        0.91f to 0.36f
+                    )
+                    val towerW = 20.dp.toPx()
+                    towerSpecs.forEach { (xFrac, hFrac) ->
+                        val h = size.height * hFrac
+                        val left = size.width * xFrac - towerW / 2f
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.14f),
+                            topLeft = Offset(left, baseY - h),
+                            size = Size(towerW, h),
+                            cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
+                        )
+                    }
+                    // Subtle diagonal blueprint grid
+                    val step = 28.dp.toPx()
+                    var x = 0f
+                    while (x < size.width) {
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.05f),
+                            start = Offset(x, 0f),
+                            end = Offset(x + size.height * 0.35f, size.height),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                        x += step
+                    }
+                }
+
+                Icon(
+                    imageVector = Icons.Default.Apartment,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.18f),
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 22.dp)
+                        .size(78.dp)
+                )
+            }
+
+            // Bottom gradient scrim so overlaid title stays bold and legible
             Box(
                 modifier = Modifier
-                    .size(22.dp)
-                    .clip(CircleShape)
-                    .background(TanriseColors.TealPrimary),
-                contentAlignment = Alignment.Center
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0x14000000),
+                                Color(0x28000000),
+                                Color(0xD4042F2A)
+                            )
+                        )
+                    )
+            )
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(14.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0x99042F2A))
+                    .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(14.dp)
+                Text(
+                    text = "PROYEK ${project.projectNo.trim()} • BU ${project.entityCd.trim()}",
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.4.sp
+                )
+            }
+
+            if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(14.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(TanriseColors.GoldSoft)
+                        .border(1.dp, Color.White, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = TanriseColors.TealDeepest,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = "Aktif",
+                            color = TanriseColors.TealDeepest,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                BuLogoBadge(
+                    entityCd = project.entityCd,
+                    displayName = cleanName,
+                    sizeDp = 38
+                )
+                Text(
+                    text = cleanName,
+                    color = Color.White,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -1910,6 +2710,23 @@ private fun DialogDetailRow(
             fontSize = 11.sp,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(0.55f)
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 892)
+@Composable
+private fun PreviewProjectPickerCards() {
+    Reporting_salesTheme {
+        ProjectPickerFullPageContent(
+            projects = listOf(
+                ProjectOptionDto("0033010", "The Taman Dayu", "0033"),
+                ProjectOptionDto("0033011", "Elevare Boulevard", "0033"),
+                ProjectOptionDto("0027001", "27. GRAND SUNRISE", "0027")
+            ),
+            selectedProjectNo = "0027001",
+            onSelect = { _, _ -> },
+            onDismiss = {}
         )
     }
 }

@@ -7,8 +7,11 @@ import com.example.reporting_sales.data.IfcaDashboardAggregator
 import com.example.reporting_sales.data.IfcaDashboardUiState
 import com.example.reporting_sales.data.IfcaFilterOptions
 import com.example.reporting_sales.data.IfcaFilterState
+import com.example.reporting_sales.data.IfcaProjectWhitelist
 import com.example.reporting_sales.data.IfcaRepository
 import com.example.reporting_sales.data.local.IfcaLocalCacheStore
+import com.example.reporting_sales.data.remote.EntityOptionDto
+import com.example.reporting_sales.data.remote.ProjectOptionDto
 import com.example.reporting_sales.data.remote.SalesDebtorDto
 import com.example.reporting_sales.data.remote.SalesReportResponse
 import com.example.reporting_sales.data.remote.SalesReportSummary
@@ -20,9 +23,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
-import java.net.ConnectException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
+import java.util.Locale
+import kotlin.math.roundToLong
 
 class IfcaDashboardViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -35,6 +37,59 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
 
     init {
         loadReport(isUserRefresh = false)
+    }
+
+    fun selectEntity(
+        entityCd: String?,
+        entityLabel: String?
+    ) {
+        val normalizedCd = entityCd?.trim()?.takeIf { it.isNotBlank() }
+        val normalizedLabel = entityLabel?.trim()?.takeIf { it.isNotBlank() }
+        val current = _uiState.value.filterState
+
+        if (current.entityCd == normalizedCd) {
+            return
+        }
+
+        val next = current.copy(
+            entityCd = normalizedCd,
+            entityLabel = normalizedLabel,
+            projectNo = null,
+            projectLabel = null
+        )
+        _uiState.update { state ->
+            state.copy(filterState = next)
+        }
+        loadReport(isUserRefresh = false, forceRefreshFilters = false)
+    }
+
+    fun ensureEntityScopeForDetail(
+        entityCd: String,
+        entityLabel: String
+    ) {
+        val normalizedCd = entityCd.trim().takeIf { it.isNotBlank() } ?: return
+        val normalizedLabel = entityLabel.trim().takeIf { it.isNotBlank() }
+        val current = _uiState.value.filterState
+
+        if (current.entityCd.isNullOrBlank() && current.projectNo.isNullOrBlank()) {
+            return
+        }
+        if (current.entityCd?.trim().equals(normalizedCd, ignoreCase = true) &&
+            current.projectNo.isNullOrBlank()
+        ) {
+            return
+        }
+
+        val next = current.copy(
+            entityCd = normalizedCd,
+            entityLabel = normalizedLabel,
+            projectNo = null,
+            projectLabel = null
+        )
+        _uiState.update { state ->
+            state.copy(filterState = next)
+        }
+        loadReport(isUserRefresh = false, forceRefreshFilters = false)
     }
 
     fun selectYear(year: Int?) {
@@ -75,7 +130,14 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
     }
 
     fun resetFilters() {
-        applyFilter(IfcaFilterState(year = 2026))
+        val current = _uiState.value.filterState
+        applyFilter(
+            IfcaFilterState(
+                year = 2026,
+                entityCd = current.entityCd,
+                entityLabel = current.entityLabel
+            )
+        )
     }
 
     fun refresh() {
@@ -301,6 +363,7 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    @Suppress("UNUSED_PARAMETER")
     private fun publishSnapshot(
         filterState: IfcaFilterState,
         filterOptions: IfcaFilterOptions,
@@ -316,26 +379,257 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
         lastSyncedLocalAtEpochMs: Long?,
         offlineNoticeMessage: String?
     ) {
-        val summary = page1.summary
-        val statusMetrics = if (page1.statusBreakdown.isNotEmpty()) {
-            IfcaDashboardAggregator.buildStatusMetricsFromServer(page1.statusBreakdown)
-        } else {
-            IfcaDashboardAggregator.buildStatusMetrics(debtors)
+        val prevEntities = _uiState.value.allEntities
+        val entityNameLookup = buildMap {
+            prevEntities.forEach { e ->
+                val cd = e.entityCd.trim()
+                val name = e.entityName?.trim()
+                if (cd.isNotBlank() && !name.isNullOrBlank()) put(cd, name)
+            }
+            filterOptions.entities.forEach { e ->
+                val cd = e.entityCd.trim()
+                val name = e.entityName?.trim()
+                if (cd.isNotBlank() && !name.isNullOrBlank()) put(cd, name)
+            }
+            page1.projectBreakdown.forEach { b ->
+                val cd = b.entityCd.trim()
+                val name = b.entityName?.trim()
+                if (cd.isNotBlank() && !name.isNullOrBlank()) put(cd, name)
+            }
+            debtors.forEach { d ->
+                val cd = d.entityCd.trim()
+                val name = d.entityName?.trim()
+                if (cd.isNotBlank() && !name.isNullOrBlank()) put(cd, name)
+            }
         }
-        val projectAnalytics = if (page1.projectBreakdown.isNotEmpty()) {
+
+        val allowedDebtors = debtors.filter { debtor ->
+            IfcaDashboardAggregator.isDisplayableProject(debtor.projectName) &&
+                IfcaProjectWhitelist.isAllowedProject(
+                    projectName = debtor.projectName,
+                    entityCd = debtor.entityCd,
+                    entityName = debtor.entityName ?: entityNameLookup[debtor.entityCd.trim()]
+                )
+        }
+
+        val allowedBreakdowns = page1.projectBreakdown.filter { item ->
+            IfcaDashboardAggregator.isDisplayableProject(item.projectName) &&
+                IfcaProjectWhitelist.isAllowedProject(
+                    projectName = item.projectName,
+                    entityCd = item.entityCd,
+                    entityName = item.entityName ?: entityNameLookup[item.entityCd.trim()]
+                )
+        }
+
+        val resolvedStock = allowedBreakdowns
+            .mapNotNull { it.totalStock }
+            .takeIf { it.isNotEmpty() }
+            ?.sum()
+
+        val distinctCustomers = allowedDebtors
+            .map { d ->
+                val name = d.customerName.trim()
+                if (name.isBlank() || name == "-") d.debtorAcct.trim() else name.uppercase(Locale.US)
+            }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .size
+
+        val totalSchedulesFromDebtors = allowedDebtors.sumOf {
+            if (it.schedules.isNotEmpty()) it.schedules.size else it.totalTerms
+        }
+
+        val summary = when {
+            isLoadingPages && allowedBreakdowns.isNotEmpty() -> {
+                val sched = allowedBreakdowns.sumOf { it.totalScheduled }
+                val real = allowedBreakdowns.sumOf { it.totalRealized }
+                val out = allowedBreakdowns.sumOf { it.totalOutstanding }
+                val cashReal = allowedBreakdowns.sumOf { it.totalCashRealized }
+                val cashOut = (sched - cashReal).coerceAtLeast(0.0)
+                val units = allowedBreakdowns.sumOf { it.unitCount }
+                val rate = if (sched > 0.0) (real / sched) * 100.0 else 0.0
+                val cashRate = if (sched > 0.0) (cashReal / sched) * 100.0 else 0.0
+                SalesReportSummary(
+                    totalScheduled = sched,
+                    totalRealized = real,
+                    totalOutstanding = out,
+                    collectionRate = (rate * 10.0).roundToLong() / 10.0,
+                    totalCashRealized = cashReal,
+                    totalCashOutstanding = cashOut,
+                    cashCollectionRate = (cashRate * 10.0).roundToLong() / 10.0,
+                    totalCustomers = distinctCustomers,
+                    totalUnits = units,
+                    totalStock = resolvedStock,
+                    totalSchedules = totalSchedulesFromDebtors,
+                    lastSyncedAt = page1.summary.lastSyncedAt,
+                    lastSyncedLabel = page1.summary.lastSyncedLabel
+                )
+            }
+
+            allowedDebtors.isNotEmpty() -> {
+                val sched = allowedDebtors.sumOf { it.totalScheduled }
+                val real = allowedDebtors.sumOf { it.totalRealized }
+                val out = allowedDebtors.sumOf { it.totalOutstanding }
+                val cashReal = allowedDebtors.sumOf { it.totalCashRealized }
+                val cashOut = (sched - cashReal).coerceAtLeast(0.0)
+                val rate = if (sched > 0.0) (real / sched) * 100.0 else 0.0
+                val cashRate = if (sched > 0.0) (cashReal / sched) * 100.0 else 0.0
+                SalesReportSummary(
+                    totalScheduled = sched,
+                    totalRealized = real,
+                    totalOutstanding = out,
+                    collectionRate = (rate * 10.0).roundToLong() / 10.0,
+                    totalCashRealized = cashReal,
+                    totalCashOutstanding = cashOut,
+                    cashCollectionRate = (cashRate * 10.0).roundToLong() / 10.0,
+                    totalCustomers = distinctCustomers,
+                    totalUnits = allowedDebtors.size,
+                    totalStock = resolvedStock,
+                    totalSchedules = totalSchedulesFromDebtors,
+                    lastSyncedAt = page1.summary.lastSyncedAt,
+                    lastSyncedLabel = page1.summary.lastSyncedLabel
+                )
+            }
+
+            allowedBreakdowns.isNotEmpty() -> {
+                val sched = allowedBreakdowns.sumOf { it.totalScheduled }
+                val real = allowedBreakdowns.sumOf { it.totalRealized }
+                val out = allowedBreakdowns.sumOf { it.totalOutstanding }
+                val cashReal = allowedBreakdowns.sumOf { it.totalCashRealized }
+                val cashOut = (sched - cashReal).coerceAtLeast(0.0)
+                val units = allowedBreakdowns.sumOf { it.unitCount }
+                val rate = if (sched > 0.0) (real / sched) * 100.0 else 0.0
+                val cashRate = if (sched > 0.0) (cashReal / sched) * 100.0 else 0.0
+                SalesReportSummary(
+                    totalScheduled = sched,
+                    totalRealized = real,
+                    totalOutstanding = out,
+                    collectionRate = (rate * 10.0).roundToLong() / 10.0,
+                    totalCashRealized = cashReal,
+                    totalCashOutstanding = cashOut,
+                    cashCollectionRate = (cashRate * 10.0).roundToLong() / 10.0,
+                    totalCustomers = distinctCustomers,
+                    totalUnits = units,
+                    totalStock = resolvedStock,
+                    totalSchedules = totalSchedulesFromDebtors,
+                    lastSyncedAt = page1.summary.lastSyncedAt,
+                    lastSyncedLabel = page1.summary.lastSyncedLabel
+                )
+            }
+
+            else -> SalesReportSummary(
+                lastSyncedAt = page1.summary.lastSyncedAt,
+                lastSyncedLabel = page1.summary.lastSyncedLabel
+            )
+        }
+
+        val statusMetrics = IfcaDashboardAggregator.buildStatusMetrics(allowedDebtors)
+        val projectAnalytics = if (!isLoadingPages && allowedDebtors.isNotEmpty()) {
+            IfcaDashboardAggregator.buildProjectAnalytics(allowedDebtors)
+        } else if (allowedBreakdowns.isNotEmpty()) {
             IfcaDashboardAggregator.buildProjectAnalyticsFromServer(
-                projectBreakdown = page1.projectBreakdown,
+                projectBreakdown = allowedBreakdowns,
                 totalScheduledOverride = summary.totalScheduled
             )
         } else {
-            IfcaDashboardAggregator.buildProjectAnalytics(debtors)
+            IfcaDashboardAggregator.buildProjectAnalytics(allowedDebtors)
         }
-        val categoryAnalytics = IfcaDashboardAggregator.buildCategoryAnalytics(debtors)
-        val monthlyTrend = IfcaDashboardAggregator.buildMonthlyTrend(debtors)
+        val categoryAnalytics = IfcaDashboardAggregator.buildCategoryAnalytics(allowedDebtors)
+        val monthlyTrend = IfcaDashboardAggregator.buildMonthlyTrend(allowedDebtors)
         val wibLabel = lastSyncedLocalAtEpochMs?.let { IfcaLocalCacheStore.formatWibTimestamp(it) }
+        val allowedUnitTotal = if (isLoadingPages && allowedBreakdowns.isNotEmpty()) {
+            summary.totalUnits
+        } else {
+            allowedDebtors.size
+        }
 
-        _uiState.update {
-            it.copy(
+        _uiState.update { prev ->
+            val derivedProjectsFromBreakdowns = allowedBreakdowns
+                .filter { it.projectNo.isNotBlank() }
+                .map {
+                    ProjectOptionDto(
+                        projectNo = it.projectNo.trim(),
+                        projectName = it.projectName.trim(),
+                        entityCd = it.entityCd.trim()
+                    )
+                }
+            val derivedProjectsFromDebtors = allowedDebtors
+                .filter { it.projectNo.isNotBlank() }
+                .map {
+                    ProjectOptionDto(
+                        projectNo = it.projectNo.trim(),
+                        projectName = it.projectName.trim(),
+                        entityCd = it.entityCd.trim()
+                    )
+                }
+
+            val mergedProjects = linkedMapOf<String, ProjectOptionDto>()
+            (prev.allProjects + filterOptions.projects + derivedProjectsFromBreakdowns + derivedProjectsFromDebtors)
+                .forEach { proj ->
+                    val key = "${proj.entityCd.trim()}|${proj.projectNo.trim()}"
+                    val entName = entityNameLookup[proj.entityCd.trim()]
+                    if (proj.projectNo.isNotBlank() &&
+                        IfcaDashboardAggregator.isDisplayableProject(proj.projectName) &&
+                        IfcaProjectWhitelist.isAllowedProject(proj.projectName, proj.entityCd, entName)
+                    ) {
+                        mergedProjects[key] = proj
+                    }
+                }
+
+            val allowedEntityCodes = buildSet {
+                mergedProjects.values.forEach { p ->
+                    val cd = p.entityCd.trim()
+                    if (cd.isNotBlank()) add(cd)
+                }
+                allowedBreakdowns.forEach { b ->
+                    val cd = b.entityCd.trim()
+                    if (cd.isNotBlank()) add(cd)
+                }
+                allowedDebtors.forEach { d ->
+                    val cd = d.entityCd.trim()
+                    if (cd.isNotBlank()) add(cd)
+                }
+            }
+
+            val derivedFromBreakdown = allowedBreakdowns
+                .filter { it.entityCd.isNotBlank() }
+                .map { EntityOptionDto(entityCd = it.entityCd.trim(), entityName = it.entityName?.trim()) }
+            val derivedFromDebtors = allowedDebtors
+                .filter { it.entityCd.isNotBlank() }
+                .map { EntityOptionDto(entityCd = it.entityCd.trim(), entityName = it.entityName?.trim()) }
+
+            val mergedEntities = linkedMapOf<String, EntityOptionDto>()
+            (prev.allEntities + filterOptions.entities + derivedFromBreakdown + derivedFromDebtors)
+                .forEach { entity ->
+                    val cd = entity.entityCd.trim()
+                    val cleanName = entity.entityName?.trim()?.takeIf { it.isNotBlank() }
+                        ?: entityNameLookup[cd]
+                    if (cd.isNotBlank() &&
+                        IfcaProjectWhitelist.isAllowedEntity(cd, cleanName, allowedEntityCodes)
+                    ) {
+                        val existing = mergedEntities[cd]
+                        mergedEntities[cd] = EntityOptionDto(
+                            entityCd = cd,
+                            entityName = cleanName ?: existing?.entityName
+                        )
+                    }
+                }
+
+            val filteredOptions = filterOptions.copy(
+                entities = filterOptions.entities.filter { entity ->
+                    val cd = entity.entityCd.trim()
+                    val cleanName = entity.entityName?.trim() ?: entityNameLookup[cd]
+                    cd.isNotBlank() && IfcaProjectWhitelist.isAllowedEntity(cd, cleanName, allowedEntityCodes)
+                },
+                projects = filterOptions.projects.filter { proj ->
+                    val entName = entityNameLookup[proj.entityCd.trim()]
+                    proj.projectNo.isNotBlank() &&
+                        IfcaDashboardAggregator.isDisplayableProject(proj.projectName) &&
+                        IfcaProjectWhitelist.isAllowedProject(proj.projectName, proj.entityCd, entName)
+                }
+            )
+
+            prev.copy(
                 isLoading = false,
                 isRefreshing = isRefreshing,
                 isLoadingPages = isLoadingPages,
@@ -348,30 +642,40 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
                 lastSyncedLocalLabel = wibLabel,
                 offlineNoticeMessage = offlineNoticeMessage,
                 filterState = filterState,
-                filterOptions = filterOptions,
+                filterOptions = filteredOptions,
+                allEntities = mergedEntities.values.toList(),
+                allProjects = mergedProjects.values.toList(),
                 summary = summary,
                 statusMetrics = statusMetrics,
                 projectAnalytics = projectAnalytics,
                 categoryAnalytics = categoryAnalytics,
                 monthlyTrend = monthlyTrend,
-                debtors = debtors,
-                totalMatchingServer = totalMatchingServer
+                debtors = allowedDebtors,
+                totalMatchingServer = allowedUnitTotal
             )
         }
     }
 
     private fun buildFirestoreNotice(
         syncedAtEpochMs: Long,
-        @Suppress("UNUSED_PARAMETER") laravelError: Throwable
+        laravelError: Throwable
     ): String {
         val wibTime = IfcaLocalCacheStore.formatWibTimestamp(syncedAtEpochMs)
-        return "Koneksi ke server IFCA terputus. Menampilkan data lama yang ditarik pada $wibTime (bukan data live)."
+        return if (laravelError is HttpException) {
+            "Server IFCA mengalami kendala (HTTP ${laravelError.code()}). Menampilkan data cadangan per $wibTime."
+        } else {
+            "Koneksi ke server IFCA terputus. Menampilkan data lama yang ditarik pada $wibTime (bukan data live)."
+        }
     }
 
     private fun mapDualFailureError(
-        @Suppress("UNUSED_PARAMETER") laravelError: Throwable,
+        laravelError: Throwable,
         @Suppress("UNUSED_PARAMETER") firestoreError: Throwable
     ): String {
-        return "Koneksi ke server IFCA terputus dan data cadangan belum dapat dimuat. Pastikan internet aktif lalu coba lagi."
+        return if (laravelError is HttpException) {
+            "Server IFCA merespons error (HTTP ${laravelError.code()}) dan data cadangan belum tersedia."
+        } else {
+            "Koneksi ke server IFCA terputus dan data cadangan belum dapat dimuat. Pastikan internet aktif lalu coba lagi."
+        }
     }
 }

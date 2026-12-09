@@ -142,8 +142,9 @@ class IfcaLocalCacheStoreTest {
 
     @Test
     fun apiConfigNormalizesBaseUrl() {
-        assertEquals("http://127.0.0.1:8000/", ApiConfig.BASE_URL)
+        assertEquals("https://time.tanrise.id/", ApiConfig.PROD_BASE_URL)
+        assertEquals("https://time.tanrise.id/", ApiConfig.BASE_URL)
         assertEquals("http://192.168.1.50:8000/", ApiConfig.normalizeBaseUrl("192.168.1.50:8000"))
-        assertEquals("https://sales.tanrise.com/", ApiConfig.normalizeBaseUrl("https://sales.tanrise.com"))
+        assertEquals("https://time.tanrise.id/", ApiConfig.normalizeBaseUrl("https://time.tanrise.id"))
     }
 }

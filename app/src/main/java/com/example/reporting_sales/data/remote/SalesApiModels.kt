@@ -24,6 +24,7 @@ data class SalesReportSummary(
     @Json(name = "cash_collection_rate") val cashCollectionRate: Double = 0.0,
     @Json(name = "total_customers") val totalCustomers: Int = 0,
     @Json(name = "total_units") val totalUnits: Int = 0,
+    @Json(name = "total_stock") val totalStock: Int? = null,
     @Json(name = "total_schedules") val totalSchedules: Int = 0,
     @Json(name = "last_synced_at") val lastSyncedAt: String? = null,
     @Json(name = "last_synced_label") val lastSyncedLabel: String? = null
@@ -46,6 +47,7 @@ data class ProjectBreakdownDto(
     @Json(name = "entity_cd") val entityCd: String = "",
     @Json(name = "entity_name") val entityName: String? = null,
     @Json(name = "unit_count") val unitCount: Int = 0,
+    @Json(name = "total_stock") val totalStock: Int? = null,
     @Json(name = "total_scheduled") val totalScheduled: Double = 0.0,
     @Json(name = "total_realized") val totalRealized: Double = 0.0,
     @Json(name = "total_outstanding") val totalOutstanding: Double = 0.0,

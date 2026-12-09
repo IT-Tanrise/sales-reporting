@@ -1,7 +1,16 @@
 package com.example.reporting_sales.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,12 +27,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -40,20 +51,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,9 +78,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.reporting_sales.R
+import com.example.reporting_sales.ui.theme.Reporting_salesTheme
 import com.example.reporting_sales.ui.theme.TanriseColors
 
 @Composable
@@ -77,6 +95,23 @@ fun LoginScreen(
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    val isPreview = LocalInspectionMode.current
+    var visible by remember { mutableStateOf(isPreview) }
+
+    LaunchedEffect(Unit) {
+        visible = true
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "login_ambient")
+    val pulse by infiniteTransition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
+    )
 
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -92,9 +127,9 @@ fun LoginScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        TanriseColors.TealTint.copy(alpha = 0.55f),
-                        TanriseColors.Background,
-                        TanriseColors.Background
+                        Color(0xFFF3FAF8),
+                        Color(0xFFFFFFFF),
+                        Color(0xFFEEF5F4)
                     )
                 )
             )
@@ -102,109 +137,138 @@ fun LoginScreen(
             .navigationBarsPadding()
             .imePadding()
     ) {
+        // Subtle architectural emerald/teal aura circles on white canvas
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0x20149B8E),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.88f, h * 0.12f),
+                    radius = w * 0.55f * pulse
+                ),
+                center = Offset(w * 0.88f, h * 0.12f),
+                radius = w * 0.55f * pulse
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0x180B7066),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.10f, h * 0.86f),
+                    radius = w * 0.50f
+                ),
+                center = Offset(w * 0.10f, h * 0.86f),
+                radius = w * 0.50f
+            )
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 28.dp),
+                .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, TanriseColors.ModalBorder),
-                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
+            AnimatedVisibility(
+                visible = visible,
+                enter = fadeIn(tween(550)) + slideInVertically(tween(550)) { -28 }
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    // VIP Executive Gradient Header
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        TanriseColors.TealDeepest,
-                                        TanriseColors.TealDark,
-                                        TanriseColors.TealAccent
-                                    )
-                                )
-                            )
-                            .padding(horizontal = 22.dp, vertical = 24.dp),
-                        contentAlignment = Alignment.Center
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = Color.White,
+                        shadowElevation = 10.dp,
+                        border = BorderStroke(1.dp, TanriseColors.SoftMintBorder)
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(Color.White)
-                                    .border(1.5.dp, TanriseColors.GoldAccent.copy(alpha = 0.65f), RoundedCornerShape(20.dp))
-                                    .padding(12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.ic_tanrise_logo),
-                                    contentDescription = "Tanrise Property Logo",
-                                    modifier = Modifier.size(48.dp)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            Text(
-                                text = "TANRISE PROPERTY",
-                                color = TanriseColors.GoldSoft,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.6.sp
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Sales Report",
-                                color = Color.White,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "Portal pelaporan realisasi piutang & kas cair IFCA",
-                                color = Color(0xFFCDEBE7),
-                                fontSize = 12.sp,
-                                textAlign = TextAlign.Center
+                        Box(
+                            modifier = Modifier
+                                .size(78.dp)
+                                .padding(14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_tanrise_logo),
+                                contentDescription = "Tanrise Property Logo",
+                                modifier = Modifier.size(50.dp)
                             )
                         }
                     }
 
-                    // Gold hairline separator
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.dp)
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        TanriseColors.TealDark,
-                                        TanriseColors.GoldAccent,
-                                        TanriseColors.TealDark
-                                    )
-                                )
-                            )
-                    )
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(TanriseColors.TealTint)
+                            .border(1.dp, TanriseColors.SoftMintBorder, RoundedCornerShape(99.dp))
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "TANRISE PROPERTY • OWNER PORTAL",
+                            color = TanriseColors.TealDark,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.1.sp
+                        )
+                    }
 
+                    Text(
+                        text = "Sales Executive",
+                        color = TanriseColors.TealDeepest,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.5).sp
+                    )
+                    Text(
+                        text = "Pantau penjualan masuk dan tagihan seluruh PT dalam satu tampilan ringkas",
+                        color = TanriseColors.TextSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(26.dp))
+
+            AnimatedVisibility(
+                visible = visible,
+                enter = fadeIn(tween(650, delayMillis = 120)) + slideInVertically(tween(650, delayMillis = 120)) { 36 }
+            ) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(28.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = BorderStroke(1.dp, TanriseColors.Border),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(22.dp),
+                            .padding(horizontal = 22.dp, vertical = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text(
-                            text = "Masuk ke Dashboard",
-                            color = TanriseColors.TextPrimary,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                text = "Masuk Akun",
+                                color = TanriseColors.TextPrimary,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = "Gunakan akun resmi perusahaan Anda",
+                                color = TanriseColors.TextMuted,
+                                fontSize = 12.sp
+                            )
+                        }
 
                         OutlinedTextField(
                             value = email,
@@ -232,12 +296,12 @@ fun LoginScreen(
                             keyboardActions = KeyboardActions(
                                 onNext = { focusManager.moveFocus(FocusDirection.Down) }
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(16.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = TanriseColors.TealPrimary,
                                 unfocusedBorderColor = TanriseColors.Border,
-                                focusedContainerColor = TanriseColors.SoftMintPanel.copy(alpha = 0.35f),
-                                unfocusedContainerColor = Color.White,
+                                focusedContainerColor = TanriseColors.SoftMintPanel.copy(alpha = 0.4f),
+                                unfocusedContainerColor = Color(0xFFFDFEFE),
                                 focusedLabelColor = TanriseColors.TealPrimary,
                                 cursorColor = TanriseColors.TealPrimary,
                                 focusedTextColor = TanriseColors.TextPrimary,
@@ -294,12 +358,12 @@ fun LoginScreen(
                             keyboardActions = KeyboardActions(
                                 onDone = { submitLogin() }
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(16.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = TanriseColors.TealPrimary,
                                 unfocusedBorderColor = TanriseColors.Border,
-                                focusedContainerColor = TanriseColors.SoftMintPanel.copy(alpha = 0.35f),
-                                unfocusedContainerColor = Color.White,
+                                focusedContainerColor = TanriseColors.SoftMintPanel.copy(alpha = 0.4f),
+                                unfocusedContainerColor = Color(0xFFFDFEFE),
                                 focusedLabelColor = TanriseColors.TealPrimary,
                                 cursorColor = TanriseColors.TealPrimary,
                                 focusedTextColor = TanriseColors.TextPrimary,
@@ -332,9 +396,13 @@ fun LoginScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(14.dp))
                                     .background(TanriseColors.DangerBg)
-                                    .border(1.dp, TanriseColors.Danger.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                                    .border(
+                                        1.dp,
+                                        TanriseColors.Danger.copy(alpha = 0.25f),
+                                        RoundedCornerShape(14.dp)
+                                    )
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -358,9 +426,13 @@ fun LoginScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(14.dp))
                                     .background(TanriseColors.PositiveBg)
-                                    .border(1.dp, TanriseColors.Positive.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                                    .border(
+                                        1.dp,
+                                        TanriseColors.Positive.copy(alpha = 0.25f),
+                                        RoundedCornerShape(14.dp)
+                                    )
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -388,10 +460,11 @@ fun LoginScreen(
                                 contentColor = Color.White,
                                 disabledContainerColor = TanriseColors.TealSoft
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(50.dp)
+                                .height(52.dp)
                         ) {
                             if (uiState.isSubmitting) {
                                 CircularProgressIndicator(
@@ -399,7 +472,7 @@ fun LoginScreen(
                                     strokeWidth = 2.dp,
                                     modifier = Modifier.size(20.dp)
                                 )
-                                Spacer(modifier = Modifier.size(10.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = "Memverifikasi...",
                                     fontWeight = FontWeight.SemiBold,
@@ -407,9 +480,15 @@ fun LoginScreen(
                                 )
                             } else {
                                 Text(
-                                    text = "Masuk",
+                                    text = "Masuk ke Portal",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -417,7 +496,7 @@ fun LoginScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -435,12 +514,25 @@ fun LoginScreen(
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
-                    text = "Autentikasi Firebase • Akses Internal",
+                    text = "Akses Internal Terproteksi • Firebase Auth",
                     color = TanriseColors.TextSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 892)
+@Composable
+private fun PreviewLoginScreen() {
+    Reporting_salesTheme {
+        LoginScreen(
+            uiState = AuthUiState(),
+            onSignIn = { _, _ -> },
+            onForgotPassword = {},
+            onClearMessages = {}
+        )
     }
 }

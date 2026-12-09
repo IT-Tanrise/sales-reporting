@@ -31,6 +31,7 @@ data class IfcaFilterState(
     val year: Int? = 2026,
     val month: Int? = null,
     val entityCd: String? = null,
+    val entityLabel: String? = null,
     val projectNo: String? = null,
     val projectLabel: String? = null,
     val status: String? = null,
@@ -74,7 +75,13 @@ data class ProjectAnalyticsItem(
     val outstanding: Double,
     val collectionRate: Double,
     val sharePercent: Float,
-    val color: Color
+    val color: Color,
+    val entityCd: String = "",
+    val entityName: String = "",
+    val cashRealized: Double = 0.0,
+    val cashOutstanding: Double = 0.0,
+    val cashCollectionRate: Double = 0.0,
+    val stockCount: Int? = null
 )
 
 data class CategoryAnalyticsItem(
@@ -93,7 +100,8 @@ data class MonthlyCollectionPoint(
     val label: String,
     val scheduledMillions: Double,
     val realizedMillions: Double,
-    val termCount: Int
+    val termCount: Int,
+    val cashRealizedMillions: Double = 0.0
 )
 
 data class IfcaDashboardUiState(
@@ -110,6 +118,8 @@ data class IfcaDashboardUiState(
     val offlineNoticeMessage: String? = null,
     val filterState: IfcaFilterState = IfcaFilterState(),
     val filterOptions: IfcaFilterOptions = IfcaFilterOptions(),
+    val allEntities: List<EntityOptionDto> = emptyList(),
+    val allProjects: List<ProjectOptionDto> = emptyList(),
     val summary: SalesReportSummary = SalesReportSummary(),
     val statusMetrics: List<StatusSummaryMetric> = emptyList(),
     val projectAnalytics: List<ProjectAnalyticsItem> = emptyList(),
