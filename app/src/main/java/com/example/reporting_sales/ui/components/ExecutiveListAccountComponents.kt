@@ -122,7 +122,7 @@ fun ExecutiveListTab(
     onDebtorClick: (SalesDebtorDto) -> Unit,
     offlineBanner: @Composable (() -> Unit)? = null
 ) {
-    val buTitle = state.filterState.entityLabel?.takeIf { it.isNotBlank() } ?: "Semua BU / PT"
+    val buTitle = state.filterState.entityLabel?.takeIf { it.isNotBlank() } ?: "All BUs / Entities"
     val pullState = rememberPullToRefreshState()
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -139,7 +139,7 @@ fun ExecutiveListTab(
                     .padding(bottom = 4.dp)
             ) {
                 AppTopNameHeader(
-                    subtitle = "$buTitle • ${filteredDebtors.size} Unit"
+                    subtitle = "$buTitle • ${filteredDebtors.size} Units"
                 )
 
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -149,7 +149,7 @@ fun ExecutiveListTab(
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = {
                             Text(
-                                text = "Cari pembeli, unit/lot, atau proyek...",
+                                text = "Search buyer, unit/lot, or project...",
                                 color = TanriseColors.TextMuted,
                                 fontSize = 12.sp
                             )
@@ -157,7 +157,7 @@ fun ExecutiveListTab(
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Search,
-                                contentDescription = "Cari",
+                                contentDescription = "Search",
                                 tint = TanriseColors.TealPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -167,7 +167,7 @@ fun ExecutiveListTab(
                                 IconButton(onClick = { onSearchQueryChange("") }) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
-                                        contentDescription = "Hapus",
+                                        contentDescription = "Clear",
                                         tint = TanriseColors.TextSecondary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -187,7 +187,6 @@ fun ExecutiveListTab(
                     )
                 }
 
-                // ALL FILTERS AT THE TOP (Tahun -> Bulan -> BU -> Proyek -> Status -> Skema)
                 val buLogoHint = remember(state.filterState.entityCd, state.allProjects) {
                     val activeCd = state.filterState.entityCd?.trim().orEmpty()
                     if (activeCd.isBlank()) ""
@@ -204,7 +203,7 @@ fun ExecutiveListTab(
                     onProjectClick = onProjectClick,
                     onStatusClick = onStatusClick,
                     onCategoryClick = onCategoryClick,
-                    showCategoryFilter = true,
+                    showCategoryFilter = false,
                     onResetClick = onResetClick
                 )
             }
@@ -244,9 +243,9 @@ fun ExecutiveListTab(
                         ) {
                             Text(
                                 text = if (searchQuery.isNotBlank()) {
-                                    "Tidak ada unit yang cocok dengan \"$searchQuery\"."
+                                    "No units match \"$searchQuery\"."
                                 } else {
-                                    "Belum ada data unit pada kombinasi filter ini."
+                                    "No unit data for this filter combination."
                                 },
                                 color = TanriseColors.TextSecondary,
                                 fontSize = 12.sp,
@@ -290,9 +289,9 @@ fun ExecutiveListTab(
                             ) {
                                 Text(
                                     text = if (showAllDebtors) {
-                                        "Tampilkan 15 Teratas"
+                                        "Show Top 15"
                                     } else {
-                                        "Tampilkan Semua (${filteredDebtors.size} unit)"
+                                        "Show All (${filteredDebtors.size} units)"
                                     },
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp
@@ -314,7 +313,7 @@ private fun OwnerDebtorAccordionCard(
     var expanded by remember { mutableStateOf(false) }
     val statusType = PaymentStatusType.fromRaw(debtor.overallStatus)
     val displayName = debtor.customerName.trim().let {
-        if (it.isBlank() || it == "-") "Pembeli (${debtor.debtorAcct})" else it
+        if (it.isBlank() || it == "-") "Buyer (${debtor.debtorAcct})" else it
     }
     val cleanEntity = debtor.entityName
         ?.replace("\r", "")
@@ -395,13 +394,13 @@ private fun OwnerDebtorAccordionCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Sudah Masuk",
+                        text = "Cash In",
                         color = TanriseColors.TextMuted,
                         fontSize = 10.sp
                     )
                     Text(
                         text = IfcaDashboardAggregator.formatRupiah(debtor.totalRealized, concise = true),
-                        color = TanriseColors.TealDark,
+                        color = TanriseColors.CashInGreenDark,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -412,7 +411,7 @@ private fun OwnerDebtorAccordionCard(
                     horizontalAlignment = Alignment.End
                 ) {
                     Text(
-                        text = "Belum Terbayar",
+                        text = "Outstanding",
                         color = TanriseColors.TextMuted,
                         fontSize = 10.sp
                     )
@@ -461,14 +460,14 @@ private fun OwnerDebtorAccordionCard(
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = if (expanded) "Tutup" else "Rincian",
+                            text = if (expanded) "Close" else "Details",
                             color = TanriseColors.TealDark,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Icon(
                             imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = "Rincian ringkas",
+                            contentDescription = "Quick details",
                             tint = TanriseColors.TealDark,
                             modifier = Modifier.size(14.dp)
                         )
@@ -490,25 +489,25 @@ private fun OwnerDebtorAccordionCard(
                     HorizontalDivider(color = TanriseColors.Border)
 
                     if (cleanEntity.isNotBlank()) {
-                        OwnerDetailInfoRow("Perusahaan / BU", cleanEntity)
+                        OwnerDetailInfoRow("Company / BU", cleanEntity)
                     }
                     OwnerDetailInfoRow(
-                        "Nilai Penjualan",
+                        "Sales",
                         IfcaDashboardAggregator.formatRupiah(debtor.totalScheduled, concise = false)
                     )
                     OwnerDetailInfoRow(
-                        "Sudah Masuk",
+                        "Collected",
                         IfcaDashboardAggregator.formatRupiah(debtor.totalRealized, concise = false)
                     )
                     OwnerDetailInfoRow(
-                        "Belum Terbayar",
+                        "Outstanding",
                         IfcaDashboardAggregator.formatRupiah(debtor.totalOutstanding, concise = false)
                     )
                     OwnerDetailInfoRow(
-                        "Dana Cair Bank",
+                        "Cash In",
                         IfcaDashboardAggregator.formatRupiah(debtor.totalCashRealized, concise = false)
                     )
-                    OwnerDetailInfoRow("Jumlah Cicilan", "${debtor.totalTerms} termin")
+                    OwnerDetailInfoRow("Installment Count", "${debtor.totalTerms} terms")
 
                     Button(
                         onClick = onOpenPopupDetail,
@@ -517,7 +516,7 @@ private fun OwnerDebtorAccordionCard(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Lihat Jadwal Cicilan Lengkap",
+                            text = "View Full Payment Schedule",
                             color = Color.White,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
@@ -557,7 +556,7 @@ fun OwnerDebtorDetailPopup(
 ) {
     val statusType = PaymentStatusType.fromRaw(debtor.overallStatus)
     val displayName = debtor.customerName.trim().let {
-        if (it.isBlank() || it == "-") "Pembeli (${debtor.debtorAcct})" else it
+        if (it.isBlank() || it == "-") "Buyer (${debtor.debtorAcct})" else it
     }
     val cleanEntity = debtor.entityName
         ?.replace("\r", "")
@@ -623,7 +622,7 @@ fun OwnerDebtorDetailPopup(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Tutup",
+                                    contentDescription = "Close",
                                     tint = Color.White,
                                     modifier = Modifier.size(17.dp)
                                 )
@@ -668,27 +667,27 @@ fun OwnerDebtorDetailPopup(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             OwnerDetailInfoRow(
-                                "Total Nilai Penjualan",
+                                "Total Sales",
                                 IfcaDashboardAggregator.formatRupiah(debtor.totalScheduled, concise = false)
                             )
                             OwnerDetailInfoRow(
-                                "Uang Sudah Masuk",
+                                "Collected",
                                 IfcaDashboardAggregator.formatRupiah(debtor.totalRealized, concise = false)
                             )
                             OwnerDetailInfoRow(
-                                "Belum Terbayar",
+                                "Outstanding",
                                 IfcaDashboardAggregator.formatRupiah(debtor.totalOutstanding, concise = false)
                             )
                             HorizontalDivider(color = TanriseColors.Border)
                             OwnerDetailInfoRow(
-                                "Dana Sudah Cair",
+                                "Cash In",
                                 IfcaDashboardAggregator.formatRupiah(debtor.totalCashRealized, concise = false)
                             )
                         }
                     }
 
                     Text(
-                        text = "Jadwal Pembayaran (${debtor.schedules.size} Termin)",
+                        text = "Payment Schedule (${debtor.schedules.size} Terms)",
                         color = TanriseColors.TextPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -701,7 +700,7 @@ fun OwnerDebtorDetailPopup(
                             border = BorderStroke(1.dp, TanriseColors.Border)
                         ) {
                             Text(
-                                text = "Detail termin tidak tersedia untuk filter aktif.",
+                                text = "Term details unavailable for the active filter.",
                                 color = TanriseColors.TextMuted,
                                 fontSize = 12.sp,
                                 modifier = Modifier
@@ -733,7 +732,7 @@ fun OwnerDebtorDetailPopup(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Text(
-                                text = "Tutup",
+                                text = "Close",
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold
                             )
@@ -771,7 +770,7 @@ private fun OwnerScheduleAccordionRow(schedule: SalesScheduleDto) {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = schedule.descs?.trim()?.ifBlank { schedule.category } ?: "Termin #${schedule.seqNo}",
+                        text = schedule.descs?.trim()?.ifBlank { schedule.category } ?: "Term #${schedule.seqNo}",
                         color = TanriseColors.TextPrimary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -827,13 +826,13 @@ private fun OwnerScheduleAccordionRow(schedule: SalesScheduleDto) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Tagihan: ${IfcaDashboardAggregator.formatRupiah(schedule.totalAmt, concise = true)}",
-                    color = TanriseColors.TextSecondary,
+                    text = "Sales: ${IfcaDashboardAggregator.formatRupiah(schedule.totalAmt, concise = true)}",
+                    color = TanriseColors.SalesBlueDark,
                     fontSize = 11.sp
                 )
                 Text(
-                    text = "Masuk: ${IfcaDashboardAggregator.formatRupiah(schedule.allocationAmt, concise = true)}",
-                    color = TanriseColors.TealDark,
+                    text = "Collected: ${IfcaDashboardAggregator.formatRupiah(schedule.allocationAmt, concise = true)}",
+                    color = TanriseColors.CashInGreenDark,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -848,21 +847,21 @@ private fun OwnerScheduleAccordionRow(schedule: SalesScheduleDto) {
                 ) {
                     HorizontalDivider(color = TanriseColors.Border)
                     OwnerDetailInfoRow(
-                        "Belum Terbayar",
+                        "Outstanding",
                         IfcaDashboardAggregator.formatRupiah(schedule.balAmt, concise = false)
                     )
                     OwnerDetailInfoRow(
-                        "Dana Cair",
+                        "Cash In",
                         IfcaDashboardAggregator.formatRupiah(schedule.cashRealizedAmt, concise = false)
                     )
                     if (!schedule.realizationDate.isNullOrBlank()) {
                         OwnerDetailInfoRow(
-                            "Tanggal Pembayaran",
+                            "Payment Date",
                             IfcaDashboardAggregator.formatDateSlash(schedule.realizationDate)
                         )
                     }
                     if (!schedule.orNo.isNullOrBlank()) {
-                        OwnerDetailInfoRow("No. Bukti / OR", schedule.orNo)
+                        OwnerDetailInfoRow("Receipt / OR No.", schedule.orNo)
                     }
                 }
             }
@@ -909,7 +908,7 @@ fun ExecutiveAccountTab(
             border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.9f))
         ) {
             AppTopNameHeader(
-                subtitle = "Akun Saya"
+                subtitle = "My Account"
             )
         }
 
@@ -959,7 +958,7 @@ fun ExecutiveAccountTab(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Tutup",
+                                    contentDescription = "Close",
                                     tint = TanriseColors.TealDark,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -1012,7 +1011,7 @@ fun ExecutiveAccountTab(
                                     } else {
                                         Icon(
                                             imageVector = Icons.Default.CameraAlt,
-                                            contentDescription = "Ganti Foto Profil",
+                                            contentDescription = "Change Profile Photo",
                                             tint = Color.White,
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -1113,7 +1112,7 @@ fun ExecutiveAccountTab(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Ganti Nama",
+                                    text = "Edit Name",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1136,7 +1135,7 @@ fun ExecutiveAccountTab(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Ganti Foto",
+                                    text = "Change Photo",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1146,7 +1145,7 @@ fun ExecutiveAccountTab(
                         if (!avatarUri.isNullOrBlank()) {
                             TextButton(onClick = onRemoveAvatar) {
                                 Text(
-                                    text = "Hapus Foto Profil",
+                                    text = "Remove Profile Photo",
                                     color = TanriseColors.Danger,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -1174,13 +1173,13 @@ fun ExecutiveAccountTab(
                         ) {
                             Column {
                                 Text(
-                                    text = "Report Sales Tanrise",
+                                    text = "PRES",
                                     color = TanriseColors.TextPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
                                 Text(
-                                    text = "Portal Laporan Penjualan",
+                                    text = "Executive Sales Reporting Portal",
                                     color = TanriseColors.TextSecondary,
                                     fontSize = 11.sp
                                 )
@@ -1196,14 +1195,14 @@ fun ExecutiveAccountTab(
 
                         AccountExecutiveMetaRow(
                             icon = Icons.Default.CloudDone,
-                            title = "Integrasi Data",
+                            title = "Data Integration",
                             subtitle = "IFCA Sales & Collection Real-Time",
                             accentColor = TanriseColors.TealPrimary
                         )
                         AccountExecutiveMetaRow(
                             icon = Icons.Default.Security,
-                            title = "Keamanan Sesi",
-                            subtitle = "Akses terproteksi & terenkripsi",
+                            title = "Session Security",
+                            subtitle = "Protected & encrypted access",
                             accentColor = TanriseColors.Positive
                         )
 
@@ -1258,20 +1257,20 @@ fun ExecutiveAccountTab(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Logout,
-                                contentDescription = "Keluar dari Akun",
+                                contentDescription = "Sign Out",
                                 tint = TanriseColors.Danger,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Keluar dari Akun",
+                                text = "Sign Out",
                                 color = TanriseColors.Danger,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
-                                text = "Akhiri sesi aktif pada perangkat ini",
+                                text = "End active session on this device",
                                 color = TanriseColors.TextSecondary,
                                 fontSize = 11.sp
                             )
@@ -1358,7 +1357,7 @@ private fun EditDisplayNameDialog(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Ganti Nama Tampilan",
+                    text = "Edit Display Name",
                     color = TanriseColors.TextPrimary,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.ExtraBold
@@ -1367,7 +1366,7 @@ private fun EditDisplayNameDialog(
                 OutlinedTextField(
                     value = nameText,
                     onValueChange = { nameText = it },
-                    label = { Text("Nama Anda") },
+                    label = { Text("Your Name") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -1382,7 +1381,7 @@ private fun EditDisplayNameDialog(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Batal", color = TanriseColors.TextSecondary)
+                        Text("Cancel", color = TanriseColors.TextSecondary)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -1391,7 +1390,7 @@ private fun EditDisplayNameDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = TanriseColors.TealDark),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Simpan", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Save", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }

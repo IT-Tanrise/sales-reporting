@@ -160,7 +160,7 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
 
             if (!repository.hasInternetConnection()) {
                 publishZeroOfflineState(
-                    errorMessage = "Tidak ada koneksi internet. Hubungkan perangkat ke internet untuk memuat data."
+                    errorMessage = "No internet connection. Connect your device to load data."
                 )
                 return@launch
             }
@@ -184,7 +184,7 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
                     perPage = 100
                 )
                 if (page1.status.equals("error", ignoreCase = true)) {
-                    throw IllegalStateException("API server mengembalikan status error.")
+                    throw IllegalStateException("API server returned an error status.")
                 }
 
                 val filterOptions = try {
@@ -260,7 +260,7 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
                                     isRefreshing = false,
                                     isOfflineData = true,
                                     isFirestoreFallback = false,
-                                    offlineNoticeMessage = "Koneksi ke server IFCA terputus di tengah proses. Menampilkan sebagian data yang ditarik pada $wibLabel."
+                                    offlineNoticeMessage = "Connection to IFCA server dropped mid-sync. Showing partial data fetched at $wibLabel."
                                 )
                             }
                         }
@@ -422,9 +422,14 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
         }
 
         val resolvedStock = allowedBreakdowns
-            .mapNotNull { it.totalStock }
+            .mapNotNull { it.effectiveStock }
             .takeIf { it.isNotEmpty() }
             ?.sum()
+            ?: if (!filterState.entityCd.isNullOrBlank() || !filterState.projectNo.isNullOrBlank()) {
+                page1.summary.effectiveTotalStock
+            } else {
+                null
+            }
 
         val distinctCustomers = allowedDebtors
             .map { d ->
@@ -460,6 +465,7 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
                     totalCustomers = distinctCustomers,
                     totalUnits = units,
                     totalStock = resolvedStock,
+                    totalAvailableStock = resolvedStock,
                     totalSchedules = totalSchedulesFromDebtors,
                     lastSyncedAt = page1.summary.lastSyncedAt,
                     lastSyncedLabel = page1.summary.lastSyncedLabel
@@ -485,6 +491,7 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
                     totalCustomers = distinctCustomers,
                     totalUnits = allowedDebtors.size,
                     totalStock = resolvedStock,
+                    totalAvailableStock = resolvedStock,
                     totalSchedules = totalSchedulesFromDebtors,
                     lastSyncedAt = page1.summary.lastSyncedAt,
                     lastSyncedLabel = page1.summary.lastSyncedLabel
@@ -511,6 +518,7 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
                     totalCustomers = distinctCustomers,
                     totalUnits = units,
                     totalStock = resolvedStock,
+                    totalAvailableStock = resolvedStock,
                     totalSchedules = totalSchedulesFromDebtors,
                     lastSyncedAt = page1.summary.lastSyncedAt,
                     lastSyncedLabel = page1.summary.lastSyncedLabel
@@ -525,14 +533,20 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
 
         val statusMetrics = IfcaDashboardAggregator.buildStatusMetrics(allowedDebtors)
         val projectAnalytics = if (!isLoadingPages && allowedDebtors.isNotEmpty()) {
-            IfcaDashboardAggregator.buildProjectAnalytics(allowedDebtors)
+            IfcaDashboardAggregator.buildProjectAnalytics(
+                debtors = allowedDebtors,
+                serverProjectBreakdown = allowedBreakdowns
+            )
         } else if (allowedBreakdowns.isNotEmpty()) {
             IfcaDashboardAggregator.buildProjectAnalyticsFromServer(
                 projectBreakdown = allowedBreakdowns,
                 totalScheduledOverride = summary.totalScheduled
             )
         } else {
-            IfcaDashboardAggregator.buildProjectAnalytics(allowedDebtors)
+            IfcaDashboardAggregator.buildProjectAnalytics(
+                debtors = allowedDebtors,
+                serverProjectBreakdown = allowedBreakdowns
+            )
         }
         val categoryAnalytics = IfcaDashboardAggregator.buildCategoryAnalytics(allowedDebtors)
         val monthlyTrend = IfcaDashboardAggregator.buildMonthlyTrend(allowedDebtors)
@@ -662,9 +676,9 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
     ): String {
         val wibTime = IfcaLocalCacheStore.formatWibTimestamp(syncedAtEpochMs)
         return if (laravelError is HttpException) {
-            "Server IFCA mengalami kendala (HTTP ${laravelError.code()}). Menampilkan data cadangan per $wibTime."
+            "IFCA server returned an issue (HTTP ${laravelError.code()}). Showing backup snapshot as of $wibTime."
         } else {
-            "Koneksi ke server IFCA terputus. Menampilkan data lama yang ditarik pada $wibTime (bukan data live)."
+            "Connection to IFCA server lost. Showing cached data synced on $wibTime (not live data)."
         }
     }
 
@@ -673,9 +687,9 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
         @Suppress("UNUSED_PARAMETER") firestoreError: Throwable
     ): String {
         return if (laravelError is HttpException) {
-            "Server IFCA merespons error (HTTP ${laravelError.code()}) dan data cadangan belum tersedia."
+            "IFCA server returned an error (HTTP ${laravelError.code()}) and backup data is not available."
         } else {
-            "Koneksi ke server IFCA terputus dan data cadangan belum dapat dimuat. Pastikan internet aktif lalu coba lagi."
+            "Connection to IFCA server lost and backup data could not be loaded. Check your internet connection and try again."
         }
     }
 }

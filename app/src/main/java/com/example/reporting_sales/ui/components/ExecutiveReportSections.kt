@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,13 +30,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.HomeWork
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -59,10 +56,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -79,6 +77,7 @@ import com.example.reporting_sales.data.remote.ProjectOptionDto
 import com.example.reporting_sales.data.remote.SalesReportSummary
 import com.example.reporting_sales.ui.theme.Reporting_salesTheme
 import com.example.reporting_sales.ui.theme.TanriseColors
+import kotlin.math.ceil
 
 private val SectionProjectColors = listOf(
     Color(0xFF0B7066),
@@ -127,7 +126,7 @@ internal fun buildBuHierarchyGroups(state: IfcaDashboardUiState): List<BuHierarc
                         ?.trim()
                         .orEmpty()
                 }
-                .ifBlank { if (resolvedEntityCd == "OTHER") "Unit Bisnis Lainnya" else "BU $resolvedEntityCd" }
+                .ifBlank { if (resolvedEntityCd == "OTHER") "Other Business Unit" else "BU $resolvedEntityCd" }
 
             val cashReal = if (proj.cashRealized > 0.0 || projDebtors.isEmpty()) {
                 proj.cashRealized
@@ -207,7 +206,7 @@ internal fun buildBuHierarchyGroups(state: IfcaDashboardUiState): List<BuHierarc
 }
 
 // =====================================================================
-// SECTION 1: 5 SUMMARY CARDS (Sales, Cash In, Belum Terbayar, Unit Terjual, Stok)
+// SECTION 1: SUMMARY CARDS (Sales + Units Sold & Stock)
 // =====================================================================
 
 @Composable
@@ -216,13 +215,9 @@ internal fun ReportSummaryCards(
 ) {
     val salesAmount = summary.totalScheduled
     val cashInAmount = summary.totalCashRealized
-    val belumMasukAmount = (salesAmount - cashInAmount).coerceAtLeast(0.0)
+    val outstandingAmount = (salesAmount - cashInAmount).coerceAtLeast(0.0)
     val cashInRate = if (salesAmount > 0.0) (cashInAmount / salesAmount) * 100.0 else 0.0
-    val belumMasukRate = if (salesAmount > 0.0) (belumMasukAmount / salesAmount) * 100.0 else 0.0
     val cashInRatio = if (salesAmount > 0.0) (cashInAmount / salesAmount).toFloat().coerceIn(0f, 1f) else 0f
-
-    val belumBayarTagihan = summary.totalOutstanding.coerceAtMost(belumMasukAmount)
-    val menungguCairAmount = (belumMasukAmount - belumBayarTagihan).coerceAtLeast(0.0)
 
     Column(
         modifier = Modifier
@@ -230,7 +225,7 @@ internal fun ReportSummaryCards(
             .padding(horizontal = 18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // CARD 1: SALES (Bersih tanpa sapaan, tanpa foto PP, tanpa termin)
+        // CARD 1: SALES (Soft Blue Hero Card + Cash In Soft Green progress)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
@@ -243,9 +238,9 @@ internal fun ReportSummaryCards(
                     .background(
                         Brush.linearGradient(
                             colors = listOf(
-                                Color(0xF5053832),
-                                Color(0xF00A5C53),
-                                Color(0xEB149B8E)
+                                TanriseColors.SalesBlueDeep,
+                                TanriseColors.SalesBlueDark,
+                                TanriseColors.SalesBlue
                             )
                         )
                     )
@@ -253,8 +248,8 @@ internal fun ReportSummaryCards(
                         width = 1.dp,
                         brush = Brush.linearGradient(
                             listOf(
-                                TanriseColors.GoldAccent.copy(alpha = 0.72f),
-                                Color(0x44FFFFFF)
+                                TanriseColors.SalesBlueSoft.copy(alpha = 0.85f),
+                                Color(0x55FFFFFF)
                             )
                         ),
                         shape = RoundedCornerShape(22.dp)
@@ -264,7 +259,7 @@ internal fun ReportSummaryCards(
                     val w = size.width
                     val h = size.height
                     drawCircle(
-                        color = Color(0x18FFFFFF),
+                        color = Color(0x1EFFFFFF),
                         radius = h * 0.65f,
                         center = Offset(w * 0.92f, h * 0.2f)
                     )
@@ -288,19 +283,19 @@ internal fun ReportSummaryCards(
                                 modifier = Modifier
                                     .size(28.dp)
                                     .clip(RoundedCornerShape(9.dp))
-                                    .background(Color(0x28FDE68A)),
+                                    .background(Color(0x2EFFFFFF)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                                     contentDescription = null,
-                                    tint = TanriseColors.GoldSoft,
+                                    tint = Color.White,
                                     modifier = Modifier.size(15.dp)
                                 )
                             }
                             Text(
                                 text = "SALES",
-                                color = TanriseColors.GoldSoft,
+                                color = Color(0xFFE0EEFF),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.8.sp
@@ -309,16 +304,16 @@ internal fun ReportSummaryCards(
 
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = Color(0x24FDE68A),
-                            border = BorderStroke(1.dp, TanriseColors.GoldSoft.copy(alpha = 0.45f))
+                            color = Color(0x28FFFFFF),
+                            border = BorderStroke(1.dp, Color(0x55FFFFFF))
                         ) {
                             Text(
                                 text = if (summary.totalUnits > 0) {
-                                    "${summary.totalUnits} unit terjual"
+                                    "${summary.totalUnits} units sold"
                                 } else {
-                                    "Total Penjualan"
+                                    "Total Sales"
                                 },
-                                color = TanriseColors.GoldSoft,
+                                color = Color.White,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -343,7 +338,7 @@ internal fun ReportSummaryCards(
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0x2EFFFFFF))
+                            .background(Color(0x33FFFFFF))
                     ) {
                         if (cashInRatio > 0f) {
                             Box(
@@ -354,8 +349,8 @@ internal fun ReportSummaryCards(
                                     .background(
                                         Brush.horizontalGradient(
                                             listOf(
-                                                Color(0xFF5EEAD4),
-                                                TanriseColors.GoldSoft
+                                                TanriseColors.CashInGreenSoft,
+                                                TanriseColors.CashInGreen
                                             )
                                         )
                                     )
@@ -366,8 +361,8 @@ internal fun ReportSummaryCards(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = "Cash In ${IfcaDashboardAggregator.formatRupiah(cashInAmount, concise = true)} (${IfcaDashboardAggregator.formatPercent(cashInRate)}) • Belum terbayar ${IfcaDashboardAggregator.formatRupiah(belumMasukAmount, concise = true)}",
-                        color = Color(0xFFCCFBF1),
+                        text = "Cash In ${IfcaDashboardAggregator.formatRupiah(cashInAmount, concise = true)} (${IfcaDashboardAggregator.formatPercent(cashInRate)}) • Outstanding ${IfcaDashboardAggregator.formatRupiah(outstandingAmount, concise = true)}",
+                        color = Color(0xFFE0EEFF),
                         fontSize = 11.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -376,172 +371,12 @@ internal fun ReportSummaryCards(
             }
         }
 
-        // CARD 2: CASH IN (Uang yang sudah benar-benar masuk)
-        GlassSurfaceCard(
-            cornerRadius = 20.dp,
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(TanriseColors.TealTint),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AccountBalanceWallet,
-                            contentDescription = null,
-                            tint = TanriseColors.TealDark,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
-                    Text(
-                        text = "CASH IN",
-                        color = TanriseColors.TextSecondary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.7.sp
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(99.dp),
-                    color = TanriseColors.PositiveBg,
-                    border = BorderStroke(1.dp, TanriseColors.Positive.copy(alpha = 0.25f))
-                ) {
-                    Text(
-                        text = "${IfcaDashboardAggregator.formatPercent(cashInRate)} masuk",
-                        color = TanriseColors.Positive,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = IfcaDashboardAggregator.formatRupiah(cashInAmount, concise = true),
-                color = TanriseColors.TealDeepest,
-                fontSize = 25.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.5).sp
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            ReportStripedProgressTrack(
-                ratio = cashInRatio,
-                fillColor = TanriseColors.TealPrimary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = "Uang sudah masuk dari total Sales ${IfcaDashboardAggregator.formatRupiah(salesAmount, concise = true)}",
-                color = TanriseColors.TextMuted,
-                fontSize = 11.sp
-            )
-        }
-
-        // CARD 3: BELUM TERBAYAR (Uang yang belum masuk, termasuk yang masih menunggu cair)
-        GlassSurfaceCard(
-            cornerRadius = 20.dp,
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(TanriseColors.DangerBg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.WarningAmber,
-                            contentDescription = null,
-                            tint = TanriseColors.Danger,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
-                    Text(
-                        text = "BELUM TERBAYAR",
-                        color = TanriseColors.TextSecondary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.7.sp
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(99.dp),
-                    color = TanriseColors.DangerBg,
-                    border = BorderStroke(1.dp, TanriseColors.Danger.copy(alpha = 0.25f))
-                ) {
-                    Text(
-                        text = "${IfcaDashboardAggregator.formatPercent(belumMasukRate)} belum masuk",
-                        color = TanriseColors.Danger,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = IfcaDashboardAggregator.formatRupiah(belumMasukAmount, concise = true),
-                color = TanriseColors.Danger,
-                fontSize = 25.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.5).sp
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            val unpaidSubtitle = when {
-                menungguCairAmount > 0.0 && belumBayarTagihan > 0.0 ->
-                    "Belum bayar ${IfcaDashboardAggregator.formatRupiah(belumBayarTagihan, concise = true)} • Menunggu cair ${IfcaDashboardAggregator.formatRupiah(menungguCairAmount, concise = true)}"
-                menungguCairAmount > 0.0 ->
-                    "Masih menunggu pencairan bank / KPR"
-                else ->
-                    "Kurang ${IfcaDashboardAggregator.formatRupiah(belumMasukAmount, concise = true)} dari Sales ${IfcaDashboardAggregator.formatRupiah(salesAmount, concise = true)}"
-            }
-            Text(
-                text = unpaidSubtitle,
-                color = TanriseColors.TextMuted,
-                fontSize = 11.sp
-            )
-        }
-
-        // CARD 4 & CARD 5: UNIT TERJUAL & STOK
+        // UNITS SOLD & STOCK ROW
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // UNIT TERJUAL
+            // UNITS SOLD
             GlassSurfaceCard(
                 modifier = Modifier.weight(1f),
                 cornerRadius = 20.dp,
@@ -555,18 +390,18 @@ internal fun ReportSummaryCards(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(RoundedCornerShape(9.dp))
-                            .background(TanriseColors.TealTint),
+                            .background(TanriseColors.SalesBlueBg),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.HomeWork,
                             contentDescription = null,
-                            tint = TanriseColors.TealDark,
+                            tint = TanriseColors.SalesBlueDark,
                             modifier = Modifier.size(15.dp)
                         )
                     }
                     Text(
-                        text = "UNIT TERJUAL",
+                        text = "UNITS SOLD",
                         color = TanriseColors.TextSecondary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -577,8 +412,8 @@ internal fun ReportSummaryCards(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "${summary.totalUnits} unit",
-                    color = TanriseColors.TealDeepest,
+                    text = "${summary.totalUnits} units",
+                    color = TanriseColors.SalesBlueDeep,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1
@@ -587,7 +422,7 @@ internal fun ReportSummaryCards(
                 Spacer(modifier = Modifier.height(2.dp))
 
                 Text(
-                    text = "${summary.totalCustomers} pembeli",
+                    text = "${summary.totalCustomers} buyers",
                     color = TanriseColors.TextMuted,
                     fontSize = 11.sp,
                     maxLines = 1,
@@ -595,7 +430,7 @@ internal fun ReportSummaryCards(
                 )
             }
 
-            // STOK
+            // STOCK
             GlassSurfaceCard(
                 modifier = Modifier.weight(1f),
                 cornerRadius = 20.dp,
@@ -609,18 +444,18 @@ internal fun ReportSummaryCards(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(RoundedCornerShape(9.dp))
-                            .background(TanriseColors.AmberBg),
+                            .background(TanriseColors.CashInGreenBg),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Inventory2,
                             contentDescription = null,
-                            tint = TanriseColors.Amber,
+                            tint = TanriseColors.CashInGreenDark,
                             modifier = Modifier.size(15.dp)
                         )
                     }
                     Text(
-                        text = "STOK",
+                        text = "STOCK",
                         color = TanriseColors.TextSecondary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -631,7 +466,7 @@ internal fun ReportSummaryCards(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = summary.totalStock?.let { "$it unit" } ?: "—",
+                    text = summary.totalStock?.let { "$it units" } ?: "—",
                     color = TanriseColors.TextPrimary,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -641,7 +476,7 @@ internal fun ReportSummaryCards(
                 Spacer(modifier = Modifier.height(2.dp))
 
                 Text(
-                    text = if (summary.totalStock != null) "Unit siap jual" else "Menunggu data stok",
+                    text = if (summary.totalStock != null) "Units available" else "Awaiting stock data",
                     color = TanriseColors.TextMuted,
                     fontSize = 11.sp,
                     maxLines = 1,
@@ -653,15 +488,15 @@ internal fun ReportSummaryCards(
 }
 
 // =====================================================================
-// SECTION 2: BAR CHART (Sales vs Cash In + Plain Shortfall Text)
+// SECTION 2: BAR CHART (Sales [Soft Blue] vs Cash In [Soft Green], Y-Axis per 2B)
 // =====================================================================
 
 @Composable
 internal fun SalesVsCashInBarChartCard(
     monthlyTrend: List<MonthlyCollectionPoint>
 ) {
-    val salesBarColor = TanriseColors.Amber
-    val cashInBarColor = TanriseColors.TealPrimary
+    val salesBarColor = TanriseColors.SalesBlue
+    val cashInBarColor = TanriseColors.CashInGreen
 
     GlassSurfaceCard(
         modifier = Modifier.padding(horizontal = 18.dp),
@@ -680,7 +515,7 @@ internal fun SalesVsCashInBarChartCard(
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = "Ketuk batang bulan untuk lihat selisihnya",
+                    text = "Tap a month bar to view variance",
                     color = TanriseColors.TextMuted,
                     fontSize = 11.sp
                 )
@@ -689,13 +524,13 @@ internal fun SalesVsCashInBarChartCard(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(TanriseColors.SoftMintPanel),
+                    .background(TanriseColors.SalesBlueBg),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                     contentDescription = null,
-                    tint = TanriseColors.TealDark,
+                    tint = TanriseColors.SalesBlueDark,
                     modifier = Modifier.size(17.dp)
                 )
             }
@@ -720,7 +555,7 @@ internal fun SalesVsCashInBarChartCard(
                 )
                 Text(
                     text = "Sales",
-                    color = TanriseColors.TextSecondary,
+                    color = TanriseColors.SalesBlueDark,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -737,7 +572,7 @@ internal fun SalesVsCashInBarChartCard(
                 )
                 Text(
                     text = "Cash In",
-                    color = TanriseColors.TealDark,
+                    color = TanriseColors.CashInGreenDark,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -748,7 +583,7 @@ internal fun SalesVsCashInBarChartCard(
 
         if (monthlyTrend.isEmpty() || monthlyTrend.all { it.scheduledMillions <= 0.0 && it.cashRealizedMillions <= 0.0 }) {
             Text(
-                text = "Belum ada data bulanan pada filter aktif.",
+                text = "No monthly data for the active filter.",
                 color = TanriseColors.TextMuted,
                 fontSize = 12.sp
             )
@@ -758,8 +593,26 @@ internal fun SalesVsCashInBarChartCard(
         var selectedIdx by remember(monthlyTrend) { mutableStateOf<Int?>(null) }
         var showAllMonthsDropdown by remember(monthlyTrend) { mutableStateOf(false) }
 
-        val maxVal = remember(monthlyTrend) {
-            (monthlyTrend.maxOfOrNull { maxOf(it.scheduledMillions, it.cashRealizedMillions) } ?: 10.0) * 1.12
+        // Y-axis increments per 2B (2,000 millions)
+        val stepMillions = 2_000.0
+        val maxDataMillions = remember(monthlyTrend) {
+            monthlyTrend.maxOfOrNull { maxOf(it.scheduledMillions, it.cashRealizedMillions) } ?: 0.0
+        }
+        val totalSteps = remember(maxDataMillions) {
+            ceil(maxOf(maxDataMillions, stepMillions) / stepMillions).toInt().coerceAtLeast(1)
+        }
+        val yAxisMax = totalSteps * stepMillions
+        val labelStepInterval = remember(totalSteps) {
+            if (totalSteps <= 11) 1 else ((totalSteps + 9) / 10)
+        }
+        val yAxisWidth = 34.dp
+        val textMeasurer = rememberTextMeasurer()
+        val yLabelStyle = remember {
+            TextStyle(
+                color = TanriseColors.TextMuted,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
 
         val isPreview = LocalInspectionMode.current
@@ -775,15 +628,18 @@ internal fun SalesVsCashInBarChartCard(
 
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(162.dp)
+                    .height(206.dp)
                     .pointerInput(monthlyTrend) {
+                        val yAxisPx = yAxisWidth.toPx()
                         detectTapGestures { offset ->
-                            val idx = ((offset.x / size.width) * monthlyTrend.size)
+                            val plotW = (size.width - yAxisPx).coerceAtLeast(1f)
+                            val relX = (offset.x - yAxisPx).coerceIn(0f, plotW - 0.01f)
+                            val idx = ((relX / plotW) * monthlyTrend.size)
                                 .toInt()
                                 .coerceIn(0, monthlyTrend.lastIndex)
                             selectedIdx = if (selectedIdx == idx) null else idx
@@ -791,41 +647,57 @@ internal fun SalesVsCashInBarChartCard(
                     }
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val w = size.width
+                    val yAxisPx = yAxisWidth.toPx()
+                    val plotW = (size.width - yAxisPx).coerceAtLeast(10f)
                     val h = size.height
                     val topPad = 10.dp.toPx()
-                    val bottomPad = 4.dp.toPx()
+                    val bottomPad = 8.dp.toPx()
                     val chartH = (h - topPad - bottomPad).coerceAtLeast(10f)
-                    val slotW = w / monthlyTrend.size.coerceAtLeast(1)
+                    val slotW = plotW / monthlyTrend.size.coerceAtLeast(1)
 
-                    for (i in 0..3) {
-                        val y = topPad + (chartH / 3f) * i
+                    for (s in 0..totalSteps) {
+                        val ratioFromBottom = s.toFloat() / totalSteps.toFloat()
+                        val y = topPad + chartH * (1f - ratioFromBottom)
+                        val isMajorTick = (s == 0) || (s == totalSteps) || (s % labelStepInterval == 0)
+
                         drawLine(
-                            color = Color(0xFFEAF2F0),
-                            start = Offset(0f, y),
-                            end = Offset(w, y),
+                            color = if (s == 0) Color(0xFFD5E3E0) else Color(0xFFEAF2F0),
+                            start = Offset(yAxisPx, y),
+                            end = Offset(size.width, y),
                             strokeWidth = 1.dp.toPx()
                         )
+
+                        if (isMajorTick) {
+                            val label = if (s == 0) "0" else "${s * 2}B"
+                            val measured = textMeasurer.measure(text = label, style = yLabelStyle)
+                            val textX = (yAxisPx - 6.dp.toPx() - measured.size.width).coerceAtLeast(0f)
+                            val textY = (y - measured.size.height / 2f)
+                                .coerceIn(0f, (h - measured.size.height).coerceAtLeast(0f))
+                            drawText(
+                                textLayoutResult = measured,
+                                topLeft = Offset(textX, textY)
+                            )
+                        }
                     }
 
                     monthlyTrend.forEachIndexed { idx, pt ->
-                        val slotLeft = idx * slotW
+                        val slotLeft = yAxisPx + idx * slotW
                         if (idx == selectedIdx) {
                             drawRoundRect(
-                                color = Color(0x180B7066),
+                                color = TanriseColors.SalesBlue.copy(alpha = 0.12f),
                                 topLeft = Offset(slotLeft + 1.dp.toPx(), 0f),
                                 size = Size((slotW - 2.dp.toPx()).coerceAtLeast(2f), h),
                                 cornerRadius = CornerRadius(6.dp.toPx())
                             )
                         }
 
-                        val barW = (slotW * 0.30f).coerceIn(4.dp.toPx(), 10.dp.toPx())
+                        val barW = (slotW * 0.30f).coerceIn(3.5.dp.toPx(), 9.dp.toPx())
                         val gap = (slotW * 0.08f).coerceAtLeast(1.5.dp.toPx())
                         val groupW = barW * 2f + gap
                         val groupStart = slotLeft + (slotW - groupW) / 2f
 
-                        val salesRatio = (pt.scheduledMillions / maxVal).toFloat().coerceIn(0f, 1f) * progress.value
-                        val cashRatio = (pt.cashRealizedMillions / maxVal).toFloat().coerceIn(0f, 1f) * progress.value
+                        val salesRatio = (pt.scheduledMillions / yAxisMax).toFloat().coerceIn(0f, 1f) * progress.value
+                        val cashRatio = (pt.cashRealizedMillions / yAxisMax).toFloat().coerceIn(0f, 1f) * progress.value
 
                         val salesH = if (pt.scheduledMillions > 0.0) (chartH * salesRatio).coerceAtLeast(3.dp.toPx()) else 0f
                         val cashH = if (pt.cashRealizedMillions > 0.0) (chartH * cashRatio).coerceAtLeast(3.dp.toPx()) else 0f
@@ -850,28 +722,30 @@ internal fun SalesVsCashInBarChartCard(
                 }
             }
 
-            // Clickable 12-Month X-Axis Labels
+            // Clickable 12-Month X-Axis Labels aligned with chart plot area
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = yAxisWidth),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 monthlyTrend.forEachIndexed { idx, pt ->
                     val isSel = idx == selectedIdx
                     Text(
                         text = pt.label,
-                        color = if (isSel) TanriseColors.TealDark else TanriseColors.TextMuted,
-                        fontSize = 10.sp,
+                        color = if (isSel) TanriseColors.SalesBlueDark else TanriseColors.TextMuted,
+                        fontSize = 9.sp,
                         fontWeight = if (isSel) FontWeight.ExtraBold else FontWeight.Medium,
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(if (isSel) TanriseColors.TealTint else Color.Transparent)
+                            .background(if (isSel) TanriseColors.SalesBlueBg else Color.Transparent)
                             .clickable { selectedIdx = if (selectedIdx == idx) null else idx }
-                            .padding(horizontal = 3.dp, vertical = 2.dp)
+                            .padding(horizontal = 2.dp, vertical = 2.dp)
                     )
                 }
             }
 
-            // Inline Tapped Month Detail (No jadwal count + Clear shortfall)
+            // Inline Tapped Month Detail
             val tappedPt = selectedIdx?.let { monthlyTrend.getOrNull(it) }
             AnimatedVisibility(
                 visible = tappedPt != null,
@@ -903,7 +777,7 @@ internal fun SalesVsCashInBarChartCard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Bulan ${tappedPt.label}",
+                                    text = tappedPt.label,
                                     color = TanriseColors.TextPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold
@@ -916,11 +790,11 @@ internal fun SalesVsCashInBarChartCard(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(TanriseColors.TealDeepest)
+                                            .background(TanriseColors.CashInGreenDark)
                                             .padding(horizontal = 8.dp, vertical = 4.dp)
                                     ) {
                                         Text(
-                                            text = "${IfcaDashboardAggregator.formatPercent(paidPct)} masuk",
+                                            text = "${IfcaDashboardAggregator.formatPercent(paidPct)} collected",
                                             color = Color.White,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold
@@ -936,7 +810,7 @@ internal fun SalesVsCashInBarChartCard(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Close,
-                                            contentDescription = "Tutup detail bulan",
+                                            contentDescription = "Close month detail",
                                             tint = TanriseColors.TextSecondary,
                                             modifier = Modifier.size(14.dp)
                                         )
@@ -953,13 +827,13 @@ internal fun SalesVsCashInBarChartCard(
                             )
 
                             val gapCaption = when {
-                                salesRp <= 0.0 -> "Belum ada penjualan pada bulan ini"
-                                diffRp <= 0.0 -> "Sudah masuk penuh 100% dari Sales ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)}"
-                                else -> "Kurang ${IfcaDashboardAggregator.formatRupiah(diffRp, concise = true)} dari Sales ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)}"
+                                salesRp <= 0.0 -> "No sales recorded this month"
+                                diffRp <= 0.0 -> "100% collected of ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)} Sales"
+                                else -> "Outstanding ${IfcaDashboardAggregator.formatRupiah(diffRp, concise = true)} of ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)} Sales"
                             }
                             Text(
                                 text = gapCaption,
-                                color = if (diffRp > 0.0) TanriseColors.Danger else TanriseColors.Positive,
+                                color = if (diffRp > 0.0) TanriseColors.Danger else TanriseColors.CashInGreenDark,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -972,7 +846,7 @@ internal fun SalesVsCashInBarChartCard(
                                     Text(text = "Sales", color = TanriseColors.TextMuted, fontSize = 10.sp)
                                     Text(
                                         text = IfcaDashboardAggregator.formatRupiah(salesRp, concise = true),
-                                        color = salesBarColor,
+                                        color = TanriseColors.SalesBlueDark,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -981,16 +855,16 @@ internal fun SalesVsCashInBarChartCard(
                                     Text(text = "Cash In", color = TanriseColors.TextMuted, fontSize = 10.sp)
                                     Text(
                                         text = IfcaDashboardAggregator.formatRupiah(cashRp, concise = true),
-                                        color = TanriseColors.TealDark,
+                                        color = TanriseColors.CashInGreenDark,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = "Kurang", color = TanriseColors.TextMuted, fontSize = 10.sp)
+                                    Text(text = "Outstanding", color = TanriseColors.TextMuted, fontSize = 10.sp)
                                     Text(
                                         text = IfcaDashboardAggregator.formatRupiah(diffRp, concise = true),
-                                        color = if (diffRp > 0.0) TanriseColors.Danger else TanriseColors.Positive,
+                                        color = if (diffRp > 0.0) TanriseColors.Danger else TanriseColors.CashInGreenDark,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -1001,11 +875,9 @@ internal fun SalesVsCashInBarChartCard(
                 }
             }
 
-            // Expandable 12-Month Breakdown Dropdown (No jadwal count + Clear shortfall text)
+            // Expandable 12-Month Breakdown Dropdown
             ReportExpandDropdownButton(
                 expanded = showAllMonthsDropdown,
-                expandLabel = "Lihat rincian 12 bulan",
-                collapseLabel = "Tutup rincian bulanan",
                 onClick = { showAllMonthsDropdown = !showAllMonthsDropdown }
             )
 
@@ -1052,12 +924,25 @@ internal fun SalesVsCashInBarChartCard(
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
-                                    Text(
-                                        text = "Cash In ${IfcaDashboardAggregator.formatRupiah(cashRp, concise = true)} / Sales ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)}",
-                                        color = TanriseColors.TealDark,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(
+                                            text = "Cash In ${IfcaDashboardAggregator.formatRupiah(cashRp, concise = true)}",
+                                            color = TanriseColors.CashInGreenDark,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "/",
+                                            color = TanriseColors.TextMuted,
+                                            fontSize = 10.sp
+                                        )
+                                        Text(
+                                            text = "Sales ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)}",
+                                            color = TanriseColors.SalesBlueDark,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                                 ReportStripedProgressTrack(
                                     ratio = ratio,
@@ -1067,13 +952,13 @@ internal fun SalesVsCashInBarChartCard(
                                         .height(6.dp)
                                 )
                                 val rowNote = when {
-                                    salesRp <= 0.0 -> "Belum ada penjualan"
-                                    diffRp > 0.0 -> "Kurang ${IfcaDashboardAggregator.formatRupiah(diffRp, concise = true)} dari ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)} (${IfcaDashboardAggregator.formatPercent(pct)})"
-                                    else -> "Penuh 100% dari ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)}"
+                                    salesRp <= 0.0 -> "No sales"
+                                    diffRp > 0.0 -> "Outstanding ${IfcaDashboardAggregator.formatRupiah(diffRp, concise = true)} of ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)} (${IfcaDashboardAggregator.formatPercent(pct)})"
+                                    else -> "100% collected of ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)}"
                                 }
                                 Text(
                                     text = rowNote,
-                                    color = if (diffRp > 0.0) TanriseColors.TextSecondary else TanriseColors.Positive,
+                                    color = if (diffRp > 0.0) TanriseColors.TextSecondary else TanriseColors.CashInGreenDark,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -1089,457 +974,9 @@ internal fun SalesVsCashInBarChartCard(
     }
 }
 
-// =====================================================================
-// SECTION 3: SIMPLE INDENTED BU -> PROYEK DROPDOWN (No Popups, Minimalist)
-// =====================================================================
-
-@Composable
-internal fun SimpleBuProjectDropdownCard(
-    buGroups: List<BuHierarchyGroup>,
-    singleBuFilter: Boolean,
-    initialExpandAll: Boolean = false
-) {
-    var expandedBuCds by remember(buGroups, singleBuFilter, initialExpandAll) {
-        mutableStateOf(
-            if (initialExpandAll || buGroups.size == 1 || singleBuFilter) {
-                buGroups.map { it.entityCd }.toSet()
-            } else {
-                emptySet()
-            }
-        )
-    }
-    var expandedProjectKeys by remember(buGroups, initialExpandAll) {
-        mutableStateOf(
-            if (initialExpandAll) {
-                buGroups.flatMap { bu ->
-                    bu.projects.map { proj -> "${bu.entityCd}:${proj.projectNo}" }
-                }.toSet()
-            } else {
-                emptySet()
-            }
-        )
-    }
-    var showAllBus by remember(buGroups, initialExpandAll) { mutableStateOf(initialExpandAll) }
-
-    val allBuCds = remember(buGroups) { buGroups.map { it.entityCd }.toSet() }
-    val allProjectKeys = remember(buGroups) {
-        buGroups.flatMap { bu ->
-            bu.projects.map { proj -> "${bu.entityCd}:${proj.projectNo}" }
-        }.toSet()
-    }
-    val isViewAllActive = allBuCds.isNotEmpty() &&
-        expandedBuCds.containsAll(allBuCds) &&
-        expandedProjectKeys.containsAll(allProjectKeys)
-
-    val visibleBus = if (showAllBus || buGroups.size <= 5) buGroups else buGroups.take(5)
-
-    GlassSurfaceCard(
-        modifier = Modifier.padding(horizontal = 18.dp),
-        cornerRadius = 24.dp
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Per BU & Proyek",
-                    color = TanriseColors.TextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    text = "Ketuk BU / Proyek atau Buka Semua",
-                    color = TanriseColors.TextMuted,
-                    fontSize = 11.sp
-                )
-            }
-            if (buGroups.isNotEmpty()) {
-                Spacer(modifier = Modifier.width(8.dp))
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            if (isViewAllActive) {
-                                expandedBuCds = emptySet()
-                                expandedProjectKeys = emptySet()
-                            } else {
-                                showAllBus = true
-                                expandedBuCds = allBuCds
-                                expandedProjectKeys = allProjectKeys
-                            }
-                        },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isViewAllActive) TanriseColors.TealDark else TanriseColors.SoftMintPanel,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (isViewAllActive) TanriseColors.TealDark else TanriseColors.SoftMintBorder
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = if (isViewAllActive) "Tutup Semua" else "Buka Semua",
-                            color = if (isViewAllActive) Color.White else TanriseColors.TealDark,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Icon(
-                            imageVector = if (isViewAllActive) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = if (isViewAllActive) "Tutup Semua" else "Buka Semua",
-                            tint = if (isViewAllActive) Color.White else TanriseColors.TealDark,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        if (buGroups.isEmpty()) {
-            Text(
-                text = "Belum ada data BU / Proyek untuk filter aktif.",
-                color = TanriseColors.TextMuted,
-                fontSize = 12.sp
-            )
-            return@GlassSurfaceCard
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            visibleBus.forEach { bu ->
-                val isBuExpanded = bu.entityCd in expandedBuCds
-                val buLogoHint = bu.projects.firstOrNull()?.projectName.orEmpty()
-                val buPhotoRes = remember(bu.entityCd, bu.entityName, buLogoHint) {
-                    resolveBuPhotoRes(
-                        entityCd = if (bu.entityCd == "OTHER") "" else bu.entityCd,
-                        displayName = bu.entityName,
-                        photoHint = buLogoHint
-                    )
-                }
-
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = if (isBuExpanded) Color(0xFFF6FAF9) else Color(0xFFFAFDFC),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (isBuExpanded) TanriseColors.TealPrimary.copy(alpha = 0.45f) else TanriseColors.SoftMintBorder
-                    )
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        // LEVEL 1: BU dengan Foto Kawasan + Logo Resmi
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(80.dp)
-                                .clip(
-                                    if (isBuExpanded) {
-                                        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
-                                    } else {
-                                        RoundedCornerShape(18.dp)
-                                    }
-                                )
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(TanriseColors.TealDeepest, TanriseColors.TealDark)
-                                    )
-                                )
-                                .clickable {
-                                    expandedBuCds = if (isBuExpanded) {
-                                        expandedBuCds - bu.entityCd
-                                    } else {
-                                        expandedBuCds + bu.entityCd
-                                    }
-                                }
-                        ) {
-                            if (buPhotoRes != null) {
-                                Image(
-                                    painter = painterResource(id = buPhotoRes),
-                                    contentDescription = bu.entityName,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(
-                                                Color(0xE0042F2A),
-                                                Color(0xBF064E3B),
-                                                Color(0x55042F2A)
-                                            )
-                                        )
-                                    )
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                BuLogoBadge(
-                                    entityCd = if (bu.entityCd == "OTHER") null else bu.entityCd,
-                                    displayName = bu.entityName,
-                                    sizeDp = 38,
-                                    logoHint = buLogoHint
-                                )
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = bu.entityName,
-                                        color = Color.White,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Text(
-                                            text = "${bu.projects.size} proyek",
-                                            color = Color(0xFFCCFBF1),
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(Color.White.copy(alpha = 0.94f))
-                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(
-                                                text = if (bu.totalCashOutstanding > 0.0) {
-                                                    "Belum terbayar ${IfcaDashboardAggregator.formatRupiah(bu.totalCashOutstanding, concise = true)}"
-                                                } else {
-                                                    "Sudah lunas"
-                                                },
-                                                color = if (bu.totalCashOutstanding > 0.0) TanriseColors.Danger else TanriseColors.Positive,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.22f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = if (isBuExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                        contentDescription = "Buka ${bu.entityName}",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        // LEVEL 2: PROYEK (Menjorok ke dalam di bawah BU, dengan thumbnail foto proyek)
-                        AnimatedVisibility(
-                            visible = isBuExpanded,
-                            enter = expandVertically(tween(220)) + fadeIn(tween(180)),
-                            exit = shrinkVertically(tween(180)) + fadeOut(tween(150))
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 18.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                bu.projects.forEach { proj ->
-                                    val projectKey = "${bu.entityCd}:${proj.projectNo}"
-                                    val isProjExpanded = projectKey in expandedProjectKeys
-                                    val projUnpaid = (proj.scheduled - proj.cashRealized).coerceAtLeast(0.0)
-                                    val projPhotoRes = remember(proj.projectNo, proj.projectName, bu.entityCd) {
-                                        resolveProjectPhotoRes(
-                                            projectNo = proj.projectNo,
-                                            projectName = proj.projectName,
-                                            entityCd = if (bu.entityCd == "OTHER") "" else bu.entityCd
-                                        )
-                                    }
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = Color.White,
-                                        border = BorderStroke(1.dp, TanriseColors.SoftMintBorder)
-                                    ) {
-                                        Column(modifier = Modifier.fillMaxWidth()) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clickable {
-                                                        expandedProjectKeys = if (isProjExpanded) {
-                                                            expandedProjectKeys - projectKey
-                                                        } else {
-                                                            expandedProjectKeys + projectKey
-                                                        }
-                                                    }
-                                                    .padding(horizontal = 10.dp, vertical = 9.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .width(54.dp)
-                                                        .height(40.dp)
-                                                        .clip(RoundedCornerShape(10.dp))
-                                                        .background(proj.color.copy(alpha = 0.16f))
-                                                        .border(
-                                                            1.dp,
-                                                            TanriseColors.SoftMintBorder,
-                                                            RoundedCornerShape(10.dp)
-                                                        ),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    if (projPhotoRes != null) {
-                                                        Image(
-                                                            painter = painterResource(id = projPhotoRes),
-                                                            contentDescription = proj.projectName,
-                                                            contentScale = ContentScale.Crop,
-                                                            modifier = Modifier.fillMaxSize()
-                                                        )
-                                                    } else {
-                                                        Icon(
-                                                            imageVector = Icons.Default.HomeWork,
-                                                            contentDescription = null,
-                                                            tint = proj.color,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                    }
-                                                }
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = proj.projectName,
-                                                        color = TanriseColors.TextPrimary,
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        text = if (projUnpaid > 0.0) {
-                                                            "Belum terbayar ${IfcaDashboardAggregator.formatRupiah(projUnpaid, concise = true)}"
-                                                        } else {
-                                                            "Sudah lunas"
-                                                        },
-                                                        color = if (projUnpaid > 0.0) TanriseColors.Danger else TanriseColors.Positive,
-                                                        fontSize = 10.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                                Icon(
-                                                    imageVector = if (isProjExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                                    contentDescription = "Rincian ${proj.projectName}",
-                                                    tint = TanriseColors.TextSecondary,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            }
-
-                                            // LEVEL 3: RINGKASAN PROYEK (Menjorok lebih ke dalam: Unit Terjual, Sales, Revenue, Belum Terbayar)
-                                            AnimatedVisibility(
-                                                visible = isProjExpanded,
-                                                enter = expandVertically(tween(200)) + fadeIn(tween(160)),
-                                                exit = shrinkVertically(tween(160)) + fadeOut(tween(140))
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(start = 22.dp, end = 12.dp, bottom = 10.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                                                ) {
-                                                    HorizontalDivider(color = TanriseColors.Border.copy(alpha = 0.65f))
-                                                    ReportStatRow(
-                                                        label = "Unit Terjual",
-                                                        value = "${proj.unitCount} unit"
-                                                    )
-                                                    ReportStatRow(
-                                                        label = "Sales",
-                                                        value = IfcaDashboardAggregator.formatRupiah(proj.scheduled, concise = true)
-                                                    )
-                                                    ReportStatRow(
-                                                        label = "Revenue",
-                                                        value = IfcaDashboardAggregator.formatRupiah(proj.cashRealized, concise = true),
-                                                        valueColor = TanriseColors.TealDark
-                                                    )
-                                                    ReportStatRow(
-                                                        label = "Belum Terbayar",
-                                                        value = IfcaDashboardAggregator.formatRupiah(projUnpaid, concise = true),
-                                                        valueColor = if (projUnpaid > 0.0) TanriseColors.Danger else TanriseColors.Positive
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (buGroups.size > 5) {
-                ReportExpandDropdownButton(
-                    expanded = showAllBus,
-                    expandLabel = "Lihat semua BU (${buGroups.size})",
-                    collapseLabel = "Tampilkan ringkas",
-                    onClick = { showAllBus = !showAllBus }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReportStatRow(
-    label: String,
-    value: String,
-    valueColor: Color = TanriseColors.TextPrimary
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            color = TanriseColors.TextSecondary,
-            fontSize = 11.sp,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = value,
-            color = valueColor,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-    }
-}
-
 @Composable
 private fun ReportExpandDropdownButton(
     expanded: Boolean,
-    expandLabel: String,
-    collapseLabel: String,
     onClick: () -> Unit
 ) {
     Surface(
@@ -1559,7 +996,7 @@ private fun ReportExpandDropdownButton(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (expanded) collapseLabel else expandLabel,
+                text = if (expanded) "Hide monthly breakdown" else "View 12-month breakdown",
                 color = TanriseColors.TealDark,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
@@ -1706,14 +1143,14 @@ internal fun previewSampleUiState(withEntity: Boolean = false): IfcaDashboardUiS
             MonthlyCollectionPoint(2, "Feb", 12500.0, 11200.0, 30, 10800.0),
             MonthlyCollectionPoint(3, "Mar", 11800.0, 10200.0, 28, 9800.0),
             MonthlyCollectionPoint(4, "Apr", 13200.0, 12000.0, 32, 11400.0),
-            MonthlyCollectionPoint(5, "Mei", 14100.0, 12600.0, 36, 12100.0),
+            MonthlyCollectionPoint(5, "May", 14100.0, 12600.0, 36, 12100.0),
             MonthlyCollectionPoint(6, "Jun", 15600.0, 14100.0, 40, 13400.0),
             MonthlyCollectionPoint(7, "Jul", 10580.0, 8100.0, 54, 7730.0),
-            MonthlyCollectionPoint(8, "Agu", 16200.0, 14800.0, 42, 14200.0),
+            MonthlyCollectionPoint(8, "Aug", 16200.0, 14800.0, 42, 14200.0),
             MonthlyCollectionPoint(9, "Sep", 13000.0, 11200.0, 35, 10500.0),
-            MonthlyCollectionPoint(10, "Okt", 11500.0, 10300.0, 29, 9800.0),
+            MonthlyCollectionPoint(10, "Oct", 11500.0, 10300.0, 29, 9800.0),
             MonthlyCollectionPoint(11, "Nov", 15000.0, 14200.0, 44, 13800.0),
-            MonthlyCollectionPoint(12, "Des", 9000.0, 7600.0, 30, 7200.0)
+            MonthlyCollectionPoint(12, "Dec", 9000.0, 7600.0, 30, 7200.0)
         )
     )
 
@@ -1721,7 +1158,6 @@ internal fun previewSampleUiState(withEntity: Boolean = false): IfcaDashboardUiS
 @Composable
 private fun PreviewReportSectionsOnly() {
     val sample = previewSampleUiState(withEntity = false)
-    val buHierarchy = buildBuHierarchyGroups(sample)
     Reporting_salesTheme {
         GlassAmbientBackground {
             Column(
@@ -1732,10 +1168,6 @@ private fun PreviewReportSectionsOnly() {
             ) {
                 ReportSummaryCards(summary = sample.summary)
                 SalesVsCashInBarChartCard(monthlyTrend = sample.monthlyTrend)
-                SimpleBuProjectDropdownCard(
-                    buGroups = buHierarchy,
-                    singleBuFilter = false
-                )
             }
         }
     }
@@ -1765,28 +1197,6 @@ private fun PreviewReportGlassDashboard() {
                 onSelectTab = {},
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
-        }
-    }
-}
-
-@Preview(showBackground = true, widthDp = 412, heightDp = 960)
-@Composable
-private fun PreviewBuProjectDropdownExpanded() {
-    val sample = previewSampleUiState(withEntity = false)
-    val buHierarchy = buildBuHierarchyGroups(sample)
-    Reporting_salesTheme {
-        GlassAmbientBackground {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 16.dp)
-            ) {
-                SimpleBuProjectDropdownCard(
-                    buGroups = buHierarchy,
-                    singleBuFilter = false,
-                    initialExpandAll = true
-                )
-            }
         }
     }
 }

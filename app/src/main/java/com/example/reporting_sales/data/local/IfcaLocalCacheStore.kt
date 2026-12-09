@@ -221,7 +221,7 @@ class IfcaLocalCacheStore(
             if (epochMs <= 0L) return "-"
             val formatter = SimpleDateFormat(
                 "dd MMM yyyy, HH:mm 'WIB'",
-                Locale.forLanguageTag("id-ID")
+                Locale.US
             )
             formatter.timeZone = TimeZone.getTimeZone("Asia/Jakarta")
             return formatter.format(Date(epochMs))

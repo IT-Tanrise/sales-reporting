@@ -25,10 +25,14 @@ data class SalesReportSummary(
     @Json(name = "total_customers") val totalCustomers: Int = 0,
     @Json(name = "total_units") val totalUnits: Int = 0,
     @Json(name = "total_stock") val totalStock: Int? = null,
+    @Json(name = "total_available_stock") val totalAvailableStock: Int? = null,
     @Json(name = "total_schedules") val totalSchedules: Int = 0,
     @Json(name = "last_synced_at") val lastSyncedAt: String? = null,
     @Json(name = "last_synced_label") val lastSyncedLabel: String? = null
-)
+) {
+    val effectiveTotalStock: Int?
+        get() = totalAvailableStock ?: totalStock
+}
 
 @JsonClass(generateAdapter = true)
 data class SalesReportMeta(
@@ -48,6 +52,7 @@ data class ProjectBreakdownDto(
     @Json(name = "entity_name") val entityName: String? = null,
     @Json(name = "unit_count") val unitCount: Int = 0,
     @Json(name = "total_stock") val totalStock: Int? = null,
+    @Json(name = "available_stock") val availableStock: Int? = null,
     @Json(name = "total_scheduled") val totalScheduled: Double = 0.0,
     @Json(name = "total_realized") val totalRealized: Double = 0.0,
     @Json(name = "total_outstanding") val totalOutstanding: Double = 0.0,
@@ -55,7 +60,10 @@ data class ProjectBreakdownDto(
     @Json(name = "total_cash_outstanding") val totalCashOutstanding: Double = 0.0,
     @Json(name = "collection_rate") val collectionRate: Double = 0.0,
     @Json(name = "cash_collection_rate") val cashCollectionRate: Double = 0.0
-)
+) {
+    val effectiveStock: Int?
+        get() = availableStock ?: totalStock
+}
 
 @JsonClass(generateAdapter = true)
 data class StatusBreakdownDto(
@@ -88,7 +96,7 @@ data class SalesDebtorDto(
     @Json(name = "collection_rate") val collectionRate: Double = 0.0,
     @Json(name = "cash_collection_rate") val cashCollectionRate: Double = 0.0,
     @Json(name = "overall_status") val overallStatus: String = "belum_bayar",
-    @Json(name = "overall_status_label") val overallStatusLabel: String = "Belum Bayar"
+    @Json(name = "overall_status_label") val overallStatusLabel: String = "Unpaid"
 )
 
 @JsonClass(generateAdapter = true)

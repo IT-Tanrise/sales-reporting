@@ -71,15 +71,15 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     fun signIn(email: String, password: String) {
         val trimmedEmail = email.trim()
         if (trimmedEmail.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Email wajib diisi.", infoMessage = null) }
+            _uiState.update { it.copy(errorMessage = "Email is required.", infoMessage = null) }
             return
         }
         if (!Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches()) {
-            _uiState.update { it.copy(errorMessage = "Format email tidak valid.", infoMessage = null) }
+            _uiState.update { it.copy(errorMessage = "Invalid email format.", infoMessage = null) }
             return
         }
         if (password.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Password wajib diisi.", infoMessage = null) }
+            _uiState.update { it.copy(errorMessage = "Password is required.", infoMessage = null) }
             return
         }
 
@@ -107,7 +107,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         if (trimmedEmail.isEmpty()) {
             _uiState.update {
                 it.copy(
-                    errorMessage = "Masukkan email akun Anda terlebih dahulu untuk reset password.",
+                    errorMessage = "Please enter your account email first to reset your password.",
                     infoMessage = null
                 )
             }
@@ -116,7 +116,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         if (!Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches()) {
             _uiState.update {
                 it.copy(
-                    errorMessage = "Format email tidak valid.",
+                    errorMessage = "Invalid email format.",
                     infoMessage = null
                 )
             }
@@ -132,7 +132,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         isSubmitting = false,
                         errorMessage = null,
-                        infoMessage = "Link reset password telah dikirim ke $trimmedEmail."
+                        infoMessage = "Password reset link sent to $trimmedEmail."
                     )
                 }
             }.onFailure { throwable ->
@@ -150,7 +150,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     fun updateDisplayName(newName: String) {
         val trimmed = newName.trim()
         if (trimmed.isEmpty()) {
-            _uiState.update { it.copy(profileMessage = "Nama tidak boleh kosong.") }
+            _uiState.update { it.copy(profileMessage = "Name cannot be empty.") }
             return
         }
         val user = auth.currentUser
@@ -173,7 +173,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     userDisplayName = trimmed,
                     isUpdatingProfile = false,
-                    profileMessage = "Nama profil berhasil diperbarui."
+                    profileMessage = "Profile name updated successfully."
                 )
             }
         }
@@ -210,14 +210,14 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         avatarUri = savedPath,
                         isUpdatingProfile = false,
-                        profileMessage = "Foto profil berhasil diperbarui."
+                        profileMessage = "Profile photo updated successfully."
                     )
                 }
             } else {
                 _uiState.update {
                     it.copy(
                         isUpdatingProfile = false,
-                        profileMessage = "Gagal membaca gambar yang dipilih."
+                        profileMessage = "Failed to read selected image."
                     )
                 }
             }
@@ -231,7 +231,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
             it.copy(
                 avatarUri = null,
-                profileMessage = "Foto profil dikembalikan ke inisial."
+                profileMessage = "Profile photo reset to initials."
             )
         }
     }
@@ -275,19 +275,19 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun mapAuthError(throwable: Throwable): String {
         return when (throwable) {
-            is FirebaseNetworkException -> "Tidak ada koneksi internet. Periksa jaringan Anda."
-            is FirebaseTooManyRequestsException -> "Terlalu banyak percobaan login. Silakan tunggu beberapa saat."
+            is FirebaseNetworkException -> "No internet connection. Please check your network."
+            is FirebaseTooManyRequestsException -> "Too many login attempts. Please wait a moment."
             is FirebaseAuthException -> when (throwable.errorCode) {
-                "ERROR_INVALID_EMAIL" -> "Format email tidak valid."
+                "ERROR_INVALID_EMAIL" -> "Invalid email format."
                 "ERROR_WRONG_PASSWORD",
                 "ERROR_INVALID_CREDENTIAL",
-                "ERROR_USER_NOT_FOUND" -> "Email atau password salah."
-                "ERROR_USER_DISABLED" -> "Akun ini telah dinonaktifkan. Hubungi administrator."
-                "ERROR_OPERATION_NOT_ALLOWED" -> "Login Email/Password belum diaktifkan di Firebase Console."
-                "ERROR_TOO_MANY_REQUESTS" -> "Terlalu banyak percobaan login. Silakan tunggu beberapa saat."
-                else -> "Autentikasi gagal (${throwable.errorCode})."
+                "ERROR_USER_NOT_FOUND" -> "Incorrect email or password."
+                "ERROR_USER_DISABLED" -> "This account has been disabled. Contact your administrator."
+                "ERROR_OPERATION_NOT_ALLOWED" -> "Email/Password sign-in is not enabled in Firebase Console."
+                "ERROR_TOO_MANY_REQUESTS" -> "Too many login attempts. Please wait a moment."
+                else -> "Authentication failed (${throwable.errorCode})."
             }
-            else -> throwable.localizedMessage ?: "Terjadi kesalahan saat proses autentikasi."
+            else -> throwable.localizedMessage ?: "An error occurred during authentication."
         }
     }
 

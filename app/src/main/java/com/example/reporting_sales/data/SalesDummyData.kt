@@ -14,23 +14,23 @@ object SalesDummyData {
             return when {
                 absVal >= 1_000_000_000_000L -> {
                     val t = absVal.toDouble() / 1_000_000_000_000.0
-                    String.format(Locale.forLanguageTag("id-ID"), "%sRp %.2f T", sign, t)
+                    String.format(Locale.US, "%sRp %.2f T", sign, t)
                 }
                 absVal >= 1_000_000_000L -> {
-                    val m = absVal.toDouble() / 1_000_000_000.0
-                    String.format(Locale.forLanguageTag("id-ID"), "%sRp %.2f M", sign, m)
+                    val b = absVal.toDouble() / 1_000_000_000.0
+                    String.format(Locale.US, "%sRp %.2f B", sign, b)
                 }
                 absVal >= 1_000_000L -> {
-                    val jt = absVal.toDouble() / 1_000_000.0
-                    String.format(Locale.forLanguageTag("id-ID"), "%sRp %.1f Jt", sign, jt)
+                    val m = absVal.toDouble() / 1_000_000.0
+                    String.format(Locale.US, "%sRp %.1f M", sign, m)
                 }
                 else -> {
-                    val formatter = NumberFormat.getNumberInstance(Locale.forLanguageTag("id-ID"))
+                    val formatter = NumberFormat.getNumberInstance(Locale.US)
                     "${sign}Rp " + formatter.format(absVal)
                 }
             }
         }
-        val formatter = NumberFormat.getNumberInstance(Locale.forLanguageTag("id-ID"))
+        val formatter = NumberFormat.getNumberInstance(Locale.US)
         return "${sign}Rp " + formatter.format(absVal)
     }
 }

@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Verified
@@ -103,9 +102,9 @@ internal fun resolveEntityDisplayName(entity: EntityOptionDto): String {
 }
 
 internal fun ownerStatusLabel(type: PaymentStatusType): String = when (type) {
-    PaymentStatusType.LUNAS -> "Lunas"
-    PaymentStatusType.SEBAGIAN -> "Cicilan"
-    PaymentStatusType.BELUM_BAYAR -> "Belum Bayar"
+    PaymentStatusType.LUNAS -> "Paid"
+    PaymentStatusType.SEBAGIAN -> "Installment"
+    PaymentStatusType.BELUM_BAYAR -> "Unpaid"
 }
 
 // =====================================================================
@@ -234,7 +233,7 @@ fun OwnerAvatarCircle(
         if (!avatarUri.isNullOrBlank()) {
             AsyncImage(
                 model = Uri.parse(avatarUri),
-                contentDescription = "Foto Profil",
+                contentDescription = "Profile Photo",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
@@ -253,6 +252,7 @@ fun OwnerAvatarCircle(
 // UNIFIED TOP EXECUTIVE FILTER CARD STRIP (Always at Top!)
 // =====================================================================
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun TopUnifiedFilterStrip(
     filterState: IfcaFilterState,
@@ -272,27 +272,26 @@ internal fun TopUnifiedFilterStrip(
         filterState.month != null ||
         (showBuFilter && !filterState.entityCd.isNullOrBlank()) ||
         (showProjectFilter && filterState.projectNo != null) ||
-        filterState.status != null ||
-        (showCategoryFilter && filterState.category != null)
+        filterState.status != null
 
     val isBuActive = !filterState.entityCd.isNullOrBlank()
     val buValueLabel = remember(filterState.entityLabel, filterState.entityCd, isBuActive) {
         val raw = filterState.entityLabel?.trim().orEmpty()
         val code = filterState.entityCd?.trim().orEmpty()
         when {
-            !isBuActive -> "Semua BU"
+            !isBuActive -> "All BUs"
             raw.isNotBlank() -> raw
             code.isNotBlank() -> "BU $code"
-            else -> "BU Aktif"
+            else -> "Active BU"
         }
     }
 
     val monthName = monthLabelShort(filterState.month)
     val statusLabel = when (filterState.status) {
-        "lunas" -> "Lunas"
-        "sebagian" -> "Cicilan"
-        "belum_bayar" -> "Belum Bayar"
-        else -> "Semua"
+        "lunas" -> "Paid"
+        "sebagian" -> "Installment"
+        "belum_bayar" -> "Unpaid"
+        else -> "All"
     }
 
     Row(
@@ -304,15 +303,15 @@ internal fun TopUnifiedFilterStrip(
         verticalAlignment = Alignment.CenterVertically
     ) {
         TopFilterCardPill(
-            label = "TAHUN",
-            value = filterState.year?.toString() ?: "Semua",
+            label = "YEAR",
+            value = filterState.year?.toString() ?: "All",
             icon = Icons.Default.CalendarToday,
             accentColor = TanriseColors.TealPrimary,
             isActive = filterState.year != null,
             onClick = onYearClick
         )
         TopFilterCardPill(
-            label = "BULAN",
+            label = "MONTH",
             value = monthName,
             icon = Icons.Default.DateRange,
             accentColor = TanriseColors.InfoBlue,
@@ -330,8 +329,8 @@ internal fun TopUnifiedFilterStrip(
         }
         if (showProjectFilter) {
             TopFilterCardPill(
-                label = "PROYEK",
-                value = filterState.projectLabel ?: "Semua",
+                label = "PROJECT",
+                value = filterState.projectLabel ?: "All",
                 icon = Icons.Default.Apartment,
                 accentColor = Color(0xFF0F766E),
                 isActive = filterState.projectNo != null,
@@ -346,16 +345,6 @@ internal fun TopUnifiedFilterStrip(
             isActive = filterState.status != null,
             onClick = onStatusClick
         )
-        if (showCategoryFilter) {
-            TopFilterCardPill(
-                label = "SKEMA",
-                value = filterState.category ?: "Semua",
-                icon = Icons.Default.Payments,
-                accentColor = TanriseColors.Amber,
-                isActive = filterState.category != null,
-                onClick = onCategoryClick
-            )
-        }
 
         if (hasCustomFilter) {
             Surface(
@@ -374,7 +363,7 @@ internal fun TopUnifiedFilterStrip(
                 ) {
                     Icon(
                         imageVector = Icons.Default.RestartAlt,
-                        contentDescription = "Reset filter",
+                        contentDescription = "Reset filters",
                         tint = TanriseColors.TealDeepest,
                         modifier = Modifier.size(15.dp)
                     )
@@ -444,7 +433,7 @@ private fun TopBuFilterCardPill(
 
                 Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     Text(
-                        text = "FILTER BU",
+                        text = "BU FILTER",
                         color = if (isActive) TanriseColors.GoldSoft else TanriseColors.TealPrimary,
                         fontSize = 8.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -465,7 +454,7 @@ private fun TopBuFilterCardPill(
 
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = "Pilih BU",
+                    contentDescription = "Select BU",
                     tint = if (isActive) TanriseColors.GoldSoft else TanriseColors.TealDark,
                     modifier = Modifier.size(14.dp)
                 )
@@ -600,15 +589,6 @@ fun ExecutiveReportTab(
         showContent = true
     }
 
-    val buHierarchy = remember(
-        state.projectAnalytics,
-        state.allProjects,
-        state.allEntities,
-        state.debtors
-    ) {
-        buildBuHierarchyGroups(state)
-    }
-
     Column(modifier = Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -674,7 +654,7 @@ fun ExecutiveReportTab(
                     item { errorBanner() }
                 }
 
-                // SECTION 1: Summary Cards (Sales -> Cash In -> Belum Terbayar -> Unit Terjual & Stok)
+                // SECTION 1: Summary Cards (Sales + Units Sold & Stock)
                 item {
                     androidx.compose.animation.AnimatedVisibility(
                         visible = showContent,
@@ -688,14 +668,6 @@ fun ExecutiveReportTab(
                 item {
                     SalesVsCashInBarChartCard(
                         monthlyTrend = state.monthlyTrend
-                    )
-                }
-
-                // SECTION 3: Simple Indented BU -> Proyek Dropdown
-                item {
-                    SimpleBuProjectDropdownCard(
-                        buGroups = buHierarchy,
-                        singleBuFilter = !state.filterState.entityCd.isNullOrBlank()
                     )
                 }
             }

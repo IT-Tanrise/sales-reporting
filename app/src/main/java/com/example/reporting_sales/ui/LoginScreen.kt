@@ -220,14 +220,14 @@ fun LoginScreen(
                     }
 
                     Text(
-                        text = "Sales Executive",
+                        text = "PRES",
                         color = TanriseColors.TealDeepest,
                         fontSize = 28.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = (-0.5).sp
                     )
                     Text(
-                        text = "Pantau penjualan masuk dan tagihan seluruh PT dalam satu tampilan ringkas",
+                        text = "Monitor incoming sales and receivables across all business units in one concise view",
                         color = TanriseColors.TextSecondary,
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
@@ -258,13 +258,13 @@ fun LoginScreen(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
-                                text = "Masuk Akun",
+                                text = "Sign In",
                                 color = TanriseColors.TextPrimary,
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
-                                text = "Gunakan akun resmi perusahaan Anda",
+                                text = "Use your official company account",
                                 color = TanriseColors.TextMuted,
                                 fontSize = 12.sp
                             )
@@ -278,8 +278,8 @@ fun LoginScreen(
                                     onClearMessages()
                                 }
                             },
-                            label = { Text("Email Perusahaan") },
-                            placeholder = { Text("nama@tanrise.com", fontSize = 13.sp) },
+                            label = { Text("Company Email") },
+                            placeholder = { Text("name@tanrise.com", fontSize = 13.sp) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Default.Email,
@@ -319,7 +319,7 @@ fun LoginScreen(
                                 }
                             },
                             label = { Text("Password") },
-                            placeholder = { Text("Masukkan password", fontSize = 13.sp) },
+                            placeholder = { Text("Enter password", fontSize = 13.sp) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Default.Lock,
@@ -336,9 +336,9 @@ fun LoginScreen(
                                             Icons.Default.Visibility
                                         },
                                         contentDescription = if (passwordVisible) {
-                                            "Sembunyikan password"
+                                            "Hide password"
                                         } else {
-                                            "Tampilkan password"
+                                            "Show password"
                                         },
                                         tint = TanriseColors.TextSecondary
                                     )
@@ -384,7 +384,7 @@ fun LoginScreen(
                                 enabled = !uiState.isSubmitting
                             ) {
                                 Text(
-                                    text = "Lupa Password?",
+                                    text = "Forgot Password?",
                                     color = TanriseColors.TealPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
@@ -474,13 +474,13 @@ fun LoginScreen(
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = "Memverifikasi...",
+                                    text = "Verifying...",
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 14.sp
                                 )
                             } else {
                                 Text(
-                                    text = "Masuk ke Portal",
+                                    text = "Sign In to Portal",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp
                                 )
@@ -514,7 +514,7 @@ fun LoginScreen(
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
-                    text = "Akses Internal Terproteksi • Firebase Auth",
+                    text = "Protected Internal Access • Firebase Auth",
                     color = TanriseColors.TextSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold

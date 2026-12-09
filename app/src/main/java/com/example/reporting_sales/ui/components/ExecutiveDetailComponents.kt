@@ -1,16 +1,10 @@
 package com.example.reporting_sales.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,36 +19,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Apartment
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Domain
-import androidx.compose.material.icons.filled.EventBusy
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.HomeWork
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -577,7 +554,7 @@ internal fun buildProjectDeepDetailMetrics(
 // TAB 2: DETAIL — 3-STEP DRILL-DOWN (Pilih BU -> Pilih Proyek -> Detail Spesifik)
 // =====================================================================
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun ExecutiveDetailTab(
     state: IfcaDashboardUiState,
@@ -629,9 +606,10 @@ fun ExecutiveDetailTab(
     }
 
     val activeBuName = remember(selectedEntityCd, selectedEntityName, buOptions) {
-        selectedEntityName?.takeIf { it.isNotBlank() }
+        val raw = selectedEntityName?.takeIf { it.isNotBlank() }
             ?: buOptions.firstOrNull { it.entityCd.equals(selectedEntityCd, ignoreCase = true) }?.entityName
             ?: "Business Unit"
+        stripPtPrefix(raw)
     }
 
     val projectOptions = remember(state, selectedEntityCd) {
@@ -643,9 +621,9 @@ fun ExecutiveDetailTab(
     }
 
     val headerSubtitle = when (currentStep) {
-        DetailDrillStep.SELECT_BU -> "Detail • Pilih BU (${buOptions.size})"
-        DetailDrillStep.SELECT_PROJECT -> "$activeBuName • Pilih Proyek (${projectOptions.size})"
-        DetailDrillStep.PROJECT_DETAIL -> "${selectedProjectName ?: activeBuName} • Rincian Lengkap"
+        DetailDrillStep.SELECT_BU -> "Detail"
+        DetailDrillStep.SELECT_PROJECT -> activeBuName
+        DetailDrillStep.PROJECT_DETAIL -> selectedProjectName ?: activeBuName
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -672,7 +650,7 @@ fun ExecutiveDetailTab(
                             modifier = Modifier.fillMaxWidth(),
                             placeholder = {
                                 Text(
-                                    text = "Cari nama BU / PT atau proyek...",
+                                    text = "Search BU / company or project...",
                                     color = TanriseColors.TextMuted,
                                     fontSize = 12.sp
                                 )
@@ -680,7 +658,7 @@ fun ExecutiveDetailTab(
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Default.Search,
-                                    contentDescription = "Cari",
+                                    contentDescription = "Search",
                                     tint = TanriseColors.TealPrimary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -690,7 +668,7 @@ fun ExecutiveDetailTab(
                                     IconButton(onClick = { buSearchQuery = "" }) {
                                         Icon(
                                             imageVector = Icons.Default.Close,
-                                            contentDescription = "Hapus",
+                                            contentDescription = "Clear",
                                             tint = TanriseColors.TextSecondary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -719,7 +697,7 @@ fun ExecutiveDetailTab(
                     onCategoryClick = onCategoryClick,
                     showBuFilter = false,
                     showProjectFilter = false,
-                    showCategoryFilter = true,
+                    showCategoryFilter = false,
                     onResetClick = onResetClick
                 )
             }
@@ -752,17 +730,11 @@ fun ExecutiveDetailTab(
                 }
 
                 DetailDrillStep.SELECT_PROJECT -> {
-                    val buOption = buOptions.firstOrNull {
-                        it.entityCd.equals(selectedEntityCd, ignoreCase = true)
-                    }
                     DetailStepProjectList(
-                        entityCd = selectedEntityCd.orEmpty(),
                         entityName = activeBuName,
-                        buSummary = buOption,
                         projects = projectOptions,
                         isLoadingData = state.isLoading || state.isRefreshing,
                         offlineBanner = offlineBanner,
-                        onBackToBu = onBackToBuList,
                         onSelectProject = onSelectProject
                     )
                 }
@@ -790,9 +762,7 @@ fun ExecutiveDetailTab(
                         isLoadingPages = state.isLoadingPages,
                         loadedPages = state.loadedPages,
                         totalPages = state.totalPages,
-                        offlineBanner = offlineBanner,
-                        onBackToProjects = onBackToProjectList,
-                        onBackToBu = onBackToBuList
+                        offlineBanner = offlineBanner
                     )
                 }
             }
@@ -801,7 +771,7 @@ fun ExecutiveDetailTab(
 }
 
 // =====================================================================
-// STEP 1: LIST FILTER BU
+// STEP 1: LIST BU (Full-image cards without logo/header clutter)
 // =====================================================================
 
 @Composable
@@ -819,27 +789,6 @@ private fun DetailStepBuList(
             item { offlineBanner() }
         }
 
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "Pilih Business Unit (BU)",
-                    color = TanriseColors.TextPrimary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    text = "Ketuk BU untuk melihat pilihan proyek & rincian lengkap",
-                    color = TanriseColors.TextSecondary,
-                    fontSize = 12.sp
-                )
-            }
-        }
-
         if (buOptions.isEmpty()) {
             item {
                 GlassSurfaceCard(
@@ -847,7 +796,7 @@ private fun DetailStepBuList(
                     cornerRadius = 20.dp
                 ) {
                     Text(
-                        text = "BU / PT tidak ditemukan untuk kata kunci tersebut.",
+                        text = "No BU / company found matching that keyword.",
                         color = TanriseColors.TextSecondary,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
@@ -873,11 +822,16 @@ private fun DetailStepBuList(
     }
 }
 
+private fun stripPtPrefix(name: String): String {
+    return name.trim().replace(Regex("^(?i)pt\\.?\\s+"), "").trim()
+}
+
 @Composable
 private fun DetailBuCard(
     bu: BuDetailOption,
     onClick: () -> Unit
 ) {
+    val displayName = remember(bu.entityName) { stripPtPrefix(bu.entityName) }
     val photoRes = remember(bu.entityCd, bu.entityName, bu.logoHint) {
         resolveBuPhotoRes(
             entityCd = bu.entityCd,
@@ -885,201 +839,152 @@ private fun DetailBuCard(
             photoHint = bu.logoHint
         )
     }
-    val cashRate = if (bu.scheduled > 0.0) (bu.cashRealized / bu.scheduled) * 100.0 else 0.0
+
+    val projWord = if (bu.projectCount == 1) "Project" else "Projects"
+    val unitWord = if (bu.unitCount == 1) "Unit" else "Units"
+    val countLabel = if (bu.hasLoadedData && bu.unitCount > 0) {
+        "${bu.projectCount} $projWord - ${bu.unitCount} $unitWord"
+    } else {
+        "${bu.projectCount} $projWord"
+    }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
-        color = Color.White.copy(alpha = 0.92f),
-        border = BorderStroke(1.dp, TanriseColors.SoftMintBorder),
-        shadowElevation = 5.dp
+        shape = RoundedCornerShape(24.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+        shadowElevation = 8.dp
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(244.dp)
+                .background(
+                    Brush.linearGradient(
+                        listOf(TanriseColors.TealDeepest, TanriseColors.TealDark)
+                    )
+                )
+        ) {
+            if (photoRes != null) {
+                Image(
+                    painter = painterResource(id = photoRes),
+                    contentDescription = displayName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(116.dp)
+                    .fillMaxSize()
                     .background(
-                        Brush.linearGradient(
-                            listOf(TanriseColors.TealDeepest, TanriseColors.TealDark)
+                        Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.58f to Color(0x0D031715),
+                            0.78f to Color(0xA6031715),
+                            1.0f to Color(0xEC02110F)
                         )
                     )
+            )
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
-                if (photoRes != null) {
-                    Image(
-                        painter = painterResource(id = photoRes),
-                        contentDescription = bu.entityName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0x22000000),
-                                    Color(0x66042F2A),
-                                    Color(0xDC042F2A)
-                                )
-                            )
-                        )
+                Text(
+                    text = displayName,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(12.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0x99042F2A))
-                        .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 9.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = if (bu.hasLoadedData && bu.unitCount > 0) {
-                            "${bu.projectCount} Proyek • ${bu.unitCount} Unit"
-                        } else {
-                            "${bu.projectCount} Proyek"
-                        },
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
+                Text(
+                    text = countLabel,
+                    color = Color(0xFFD1FAE5),
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
 
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(12.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xCCFFFFFF))
-                        .padding(horizontal = 9.dp, vertical = 4.dp)
-                ) {
+                Spacer(modifier = Modifier.height(5.dp))
+
+                if (bu.hasLoadedData) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "Pilih Proyek",
-                            color = TanriseColors.TealDeepest,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = TanriseColors.TealDeepest,
-                            modifier = Modifier.size(13.dp)
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Sales",
+                                color = Color(0xFFBFDBFE),
+                                fontSize = 9.sp,
+                                lineHeight = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = IfcaDashboardAggregator.formatRupiah(bu.scheduled, concise = true),
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Cash In",
+                                color = Color(0xFFA7F3D0),
+                                fontSize = 9.sp,
+                                lineHeight = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = IfcaDashboardAggregator.formatRupiah(bu.cashRealized, concise = true),
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            Text(
+                                text = "Outstanding",
+                                color = if (bu.cashOutstanding > 0.0) Color(0xFFFCA5A5) else Color(0xFFA7F3D0),
+                                fontSize = 9.sp,
+                                lineHeight = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = IfcaDashboardAggregator.formatRupiah(bu.cashOutstanding, concise = true),
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
                     }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    BuLogoBadge(
-                        entityCd = bu.entityCd,
-                        displayName = bu.entityName,
-                        sizeDp = 40,
-                        logoHint = bu.logoHint
-                    )
+                } else {
                     Text(
-                        text = bu.entityName,
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            if (bu.hasLoadedData) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFFF6FAF9))
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Sales",
-                            color = TanriseColors.TextMuted,
-                            fontSize = 10.sp
-                        )
-                        Text(
-                            text = IfcaDashboardAggregator.formatRupiah(bu.scheduled, concise = true),
-                            color = TanriseColors.TextPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Cash In (${IfcaDashboardAggregator.formatPercent(cashRate)})",
-                            color = TanriseColors.TextMuted,
-                            fontSize = 10.sp,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = IfcaDashboardAggregator.formatRupiah(bu.cashRealized, concise = true),
-                            color = TanriseColors.TealDark,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.End
-                    ) {
-                        Text(
-                            text = "Belum Terbayar",
-                            color = TanriseColors.TextMuted,
-                            fontSize = 10.sp,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = IfcaDashboardAggregator.formatRupiah(bu.cashOutstanding, concise = true),
-                            color = if (bu.cashOutstanding > 0.0) TanriseColors.Danger else TanriseColors.Positive,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1
-                        )
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFFF6FAF9))
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Ketuk untuk memuat daftar proyek & rincian lengkap",
-                        color = TanriseColors.TealDark,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = TanriseColors.TealDark,
-                        modifier = Modifier.size(16.dp)
+                        text = "Tap to view projects",
+                        color = Color(0xFFCCFBF1),
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
@@ -1088,95 +993,24 @@ private fun DetailBuCard(
 }
 
 // =====================================================================
-// STEP 2: OPSI PILIH PROYEK
+// STEP 2: PROJECT LIST (Cards only, no header/BU summary/Detail button)
 // =====================================================================
 
 @Composable
 private fun DetailStepProjectList(
-    entityCd: String,
     entityName: String,
-    buSummary: BuDetailOption?,
     projects: List<ProjectDetailOption>,
     isLoadingData: Boolean,
     offlineBanner: @Composable (() -> Unit)?,
-    onBackToBu: () -> Unit,
     onSelectProject: (projectNo: String?, projectName: String) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 108.dp),
+        contentPadding = PaddingValues(top = 14.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (offlineBanner != null) {
             item { offlineBanner() }
-        }
-
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                DetailBackChip(
-                    label = "Daftar BU",
-                    onClick = onBackToBu
-                )
-                Text(
-                    text = "Langkah 2 dari 3 • Pilih Proyek",
-                    color = TanriseColors.TealPrimary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-
-        item {
-            GlassSurfaceCard(
-                modifier = Modifier.padding(horizontal = 18.dp),
-                cornerRadius = 20.dp,
-                contentPadding = PaddingValues(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    BuLogoBadge(
-                        entityCd = entityCd,
-                        displayName = entityName,
-                        sizeDp = 42,
-                        logoHint = projects.firstOrNull()?.projectName.orEmpty()
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "BUSINESS UNIT DIPILIH",
-                            color = TanriseColors.TealPrimary,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.6.sp
-                        )
-                        Text(
-                            text = entityName,
-                            color = TanriseColors.TextPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (buSummary != null && buSummary.hasLoadedData) {
-                            Text(
-                                text = "Sales ${IfcaDashboardAggregator.formatRupiah(buSummary.scheduled, concise = true)} • Belum terbayar ${IfcaDashboardAggregator.formatRupiah(buSummary.cashOutstanding, concise = true)}",
-                                color = TanriseColors.TextSecondary,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
         }
 
         if (isLoadingData) {
@@ -1196,7 +1030,7 @@ private fun DetailStepProjectList(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "Memuat data proyek $entityName...",
+                            text = "Loading project data for $entityName...",
                             color = TanriseColors.TextSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
@@ -1206,82 +1040,6 @@ private fun DetailStepProjectList(
             }
         }
 
-        if (projects.size > 1) {
-            item {
-                Box(modifier = Modifier.padding(horizontal = 18.dp)) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .clickable { onSelectProject(null, "Semua Proyek • $entityName") },
-                        shape = RoundedCornerShape(18.dp),
-                        color = Color.Transparent,
-                        border = BorderStroke(1.dp, TanriseColors.GoldAccent.copy(alpha = 0.6f)),
-                        shadowElevation = 4.dp
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(TanriseColors.TealDeepest, TanriseColors.TealDark)
-                                    )
-                                )
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(Color(0x28FDE68A)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Domain,
-                                    contentDescription = null,
-                                    tint = TanriseColors.GoldSoft,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Gabungan Semua Proyek (${projects.size})",
-                                    color = Color.White,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                                Text(
-                                    text = "Lihat rincian lengkap gabungan seluruh proyek di $entityName",
-                                    color = Color(0xFFCCFBF1),
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = TanriseColors.GoldSoft,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Text(
-                text = "Pilih Proyek (${projects.size})",
-                color = TanriseColors.TextPrimary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.padding(horizontal = 18.dp)
-            )
-        }
-
         if (projects.isEmpty() && !isLoadingData) {
             item {
                 GlassSurfaceCard(
@@ -1289,7 +1047,7 @@ private fun DetailStepProjectList(
                     cornerRadius = 20.dp
                 ) {
                     Text(
-                        text = "Belum ada proyek yang tersedia untuk filter aktif.",
+                        text = "No projects available for the active filter.",
                         color = TanriseColors.TextSecondary,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
@@ -1327,198 +1085,173 @@ private fun DetailProjectOptionCard(
             entityCd = project.entityCd
         )
     }
-    val progressRatio = (project.cashCollectionRate / 100.0).toFloat().coerceIn(0f, 1f)
+
+    val unitWord = if (project.unitCount == 1) "Unit" else "Units"
+    val subtitleParts = buildList {
+        if (project.hasLoadedData) {
+            add("${project.unitCount} $unitWord Sold")
+        }
+        if (project.stockCount != null) {
+            add("Stock ${project.stockCount}")
+        }
+    }
+    val subtitleText = if (subtitleParts.isNotEmpty()) {
+        subtitleParts.joinToString(" - ")
+    } else {
+        "Tap to view details"
+    }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
-        color = Color.White.copy(alpha = 0.94f),
-        border = BorderStroke(1.dp, TanriseColors.SoftMintBorder),
-        shadowElevation = 4.dp
+        shape = RoundedCornerShape(24.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+        shadowElevation = 8.dp
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(244.dp)
+                .background(
+                    Brush.linearGradient(
+                        listOf(TanriseColors.TealDeepest, project.accentColor)
+                    )
+                )
+        ) {
+            if (photoRes != null) {
+                Image(
+                    painter = painterResource(id = photoRes),
+                    contentDescription = project.projectName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(104.dp)
+                    .fillMaxSize()
                     .background(
-                        Brush.linearGradient(
-                            listOf(TanriseColors.TealDeepest, project.accentColor)
+                        Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.58f to Color(0x0D031715),
+                            0.78f to Color(0xA6031715),
+                            1.0f to Color(0xEC02110F)
                         )
                     )
-            ) {
-                if (photoRes != null) {
-                    Image(
-                        painter = painterResource(id = photoRes),
-                        contentDescription = project.projectName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0x1E000000),
-                                    Color(0x55042F2A),
-                                    Color(0xD9042F2A)
-                                )
-                            )
-                        )
-                )
-
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (project.hasLoadedData) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0x99042F2A))
-                                .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                text = "${project.unitCount} unit terjual",
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                    if (project.stockCount != null) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0x990F766E))
-                                .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                text = "Stok ${project.stockCount}",
-                                color = Color(0xFFCCFBF1),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = project.projectName,
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(99.dp),
-                        color = Color.White.copy(alpha = 0.92f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = "Detail",
-                                color = TanriseColors.TealDeepest,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = TanriseColors.TealDeepest,
-                                modifier = Modifier.size(13.dp)
-                            )
-                        }
-                    }
-                }
-            }
+            )
 
             Column(
                 modifier = Modifier
+                    .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .background(Color(0xFFF6FAF9))
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    BuLogoBadge(
+                        entityCd = project.entityCd,
+                        displayName = project.projectName,
+                        sizeDp = 30,
+                        logoHint = project.projectName
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        Text(
+                            text = project.projectName,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = subtitleText,
+                            color = Color(0xFFD1FAE5),
+                            fontSize = 10.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "Sales", color = TanriseColors.TextMuted, fontSize = 10.sp)
+                        Text(
+                            text = "Sales",
+                            color = Color(0xFFBFDBFE),
+                            fontSize = 9.sp,
+                            lineHeight = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        )
                         Text(
                             text = IfcaDashboardAggregator.formatRupiah(project.scheduled, concise = true),
-                            color = TanriseColors.TextPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            lineHeight = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Cash In (${IfcaDashboardAggregator.formatPercent(project.cashCollectionRate)})",
-                            color = TanriseColors.TextMuted,
-                            fontSize = 10.sp,
+                            text = "Cash In",
+                            color = Color(0xFFA7F3D0),
+                            fontSize = 9.sp,
+                            lineHeight = 11.sp,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1
                         )
                         Text(
                             text = IfcaDashboardAggregator.formatRupiah(project.cashRealized, concise = true),
-                            color = TanriseColors.TealDark,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            lineHeight = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
                     }
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.End
                     ) {
-                        Text(text = "Belum Terbayar", color = TanriseColors.TextMuted, fontSize = 10.sp)
+                        Text(
+                            text = "Outstanding",
+                            color = if (project.cashOutstanding > 0.0) Color(0xFFFCA5A5) else Color(0xFFA7F3D0),
+                            fontSize = 9.sp,
+                            lineHeight = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        )
                         Text(
                             text = IfcaDashboardAggregator.formatRupiah(project.cashOutstanding, concise = true),
-                            color = if (project.cashOutstanding > 0.0) TanriseColors.Danger else TanriseColors.Positive,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            lineHeight = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
                     }
                 }
-
-                ReportStripedProgressTrack(
-                    ratio = progressRatio,
-                    fillColor = TanriseColors.TealPrimary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                )
             }
         }
     }
 }
 
 // =====================================================================
-// STEP 3: DETAIL SPESIFIK PROYEK (Unit & Stok di Atas, Rincian Keuangan,
-//         Rincian Termin + Per Bulan, dan Dropdown Per Pembeli -> Per Termin)
+// STEP 3: PROJECT DETAIL (Concise: Units & Stock, Finance, KPR Banks, Cluster)
 // =====================================================================
 
 @Composable
@@ -1529,9 +1262,7 @@ private fun DetailStepProjectAnalytics(
     isLoadingPages: Boolean,
     loadedPages: Int,
     totalPages: Int,
-    offlineBanner: @Composable (() -> Unit)?,
-    onBackToProjects: () -> Unit,
-    onBackToBu: () -> Unit
+    offlineBanner: @Composable (() -> Unit)?
 ) {
     val photoRes = remember(metrics.projectNo, metrics.projectName, metrics.entityCd) {
         if (metrics.projectNo != null) {
@@ -1549,59 +1280,13 @@ private fun DetailStepProjectAnalytics(
         }
     }
 
-    var buyerSearchQuery by remember(metrics.entityCd, metrics.projectNo) { mutableStateOf("") }
-    var buyerStatusFilter by remember(metrics.entityCd, metrics.projectNo) { mutableStateOf<String?>(null) }
-    var showAllBuyers by remember(metrics.entityCd, metrics.projectNo) { mutableStateOf(false) }
-
-    val filteredBuyers = remember(metrics.debtors, buyerSearchQuery, buyerStatusFilter) {
-        val q = buyerSearchQuery.trim().lowercase(Locale.US)
-        metrics.debtors.filter { debtor ->
-            val statusMatches = buyerStatusFilter == null ||
-                debtor.overallStatus.equals(buyerStatusFilter, ignoreCase = true)
-            val queryMatches = q.isBlank() ||
-                debtor.customerName.lowercase(Locale.US).contains(q) ||
-                debtor.lotNo.lowercase(Locale.US).contains(q) ||
-                debtor.debtorAcct.lowercase(Locale.US).contains(q) ||
-                (debtor.clusterName?.lowercase(Locale.US)?.contains(q) == true)
-            statusMatches && queryMatches
-        }
-    }
-
-    val displayedBuyers = remember(filteredBuyers, showAllBuyers, buyerSearchQuery) {
-        if (showAllBuyers || buyerSearchQuery.isNotBlank() || filteredBuyers.size <= 15) {
-            filteredBuyers
-        } else {
-            filteredBuyers.take(15)
-        }
-    }
-
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 108.dp),
+        contentPadding = PaddingValues(top = 14.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (offlineBanner != null) {
             item { offlineBanner() }
-        }
-
-        // Navigation Breadcrumb Bar
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                DetailBackChip(
-                    label = "Pilih Proyek",
-                    onClick = onBackToProjects
-                )
-                DetailSecondaryChip(
-                    label = "Ganti BU",
-                    onClick = onBackToBu
-                )
-            }
         }
 
         if (isLoading || isLoadingPages) {
@@ -1622,9 +1307,9 @@ private fun DetailStepProjectAnalytics(
                         )
                         Text(
                             text = if (isLoadingPages) {
-                                "Menarik rincian termin lengkap ($loadedPages/$totalPages)..."
+                                "Loading details ($loadedPages/$totalPages)..."
                             } else {
-                                "Memuat detail proyek..."
+                                "Loading project details..."
                             },
                             color = TanriseColors.TextSecondary,
                             fontSize = 11.sp,
@@ -1685,7 +1370,7 @@ private fun DetailStepProjectAnalytics(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         DetailHeroBadge(
-                            text = filterState.year?.let { "Tahun $it" } ?: "Semua Tahun"
+                            text = filterState.year?.let { "Year $it" } ?: "All Years"
                         )
                     }
 
@@ -1697,12 +1382,14 @@ private fun DetailStepProjectAnalytics(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        BuLogoBadge(
-                            entityCd = metrics.entityCd,
-                            displayName = metrics.entityName,
-                            sizeDp = 44,
-                            logoHint = metrics.projectName
-                        )
+                        if (metrics.projectNo != null) {
+                            BuLogoBadge(
+                                entityCd = metrics.entityCd,
+                                displayName = metrics.projectName,
+                                sizeDp = 42,
+                                logoHint = metrics.entityName
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = metrics.entityName,
@@ -1721,7 +1408,7 @@ private fun DetailStepProjectAnalytics(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${metrics.unitCount} unit terjual • ${metrics.customerCount} pembeli • ${metrics.totalTerms} termin",
+                                text = "${metrics.unitCount} units sold • ${metrics.customerCount} buyers",
                                 color = Color(0xFFCCFBF1),
                                 fontSize = 11.sp,
                                 maxLines = 1,
@@ -1733,117 +1420,27 @@ private fun DetailStepProjectAnalytics(
             }
         }
 
-        // CARD 1 (DI ATAS): UNIT TERJUAL & SISA STOK
+        // CARD 1 (TOP): UNITS SOLD & STOCK
         item {
             DetailInventoryTopCard(metrics = metrics)
         }
 
-        // CARD 2: RINCIAN KEUANGAN & POSISI DANA
+        // CARD 2: FINANCIAL BREAKDOWN
         item {
             DetailFinanceBreakdownCard(metrics = metrics)
         }
 
-        // CARD 3: RINCIAN TERMIN, JATUH TEMPO & PER BULAN
-        item {
-            DetailTerminBreakdownCard(metrics = metrics)
-        }
-
-        // CARD 4: PENCAIRAN BANK / KPR
-        if (metrics.kprTermsCount > 0) {
+        // CARD 3: KPR FINANCING & BANK LIST
+        if (metrics.kprTermsCount > 0 || metrics.bankBreakdown.isNotEmpty()) {
             item {
                 DetailKprFinancingCard(metrics = metrics)
             }
         }
 
-        // CARD 5: RINCIAN PER CLUSTER
+        // CARD 4: CLUSTER BREAKDOWN
         if (metrics.clusterMetrics.isNotEmpty()) {
             item {
                 DetailClusterBreakdownCard(clusters = metrics.clusterMetrics)
-            }
-        }
-
-        // CARD 6: RINCIAN TERMIN PER PEMBELI / UNIT (NESTED DROPDOWN)
-        item {
-            DetailBuyerTerminHeaderCard(
-                totalBuyers = metrics.debtors.size,
-                filteredCount = filteredBuyers.size,
-                debtors = metrics.debtors,
-                searchQuery = buyerSearchQuery,
-                onSearchQueryChange = {
-                    buyerSearchQuery = it
-                    showAllBuyers = false
-                },
-                selectedStatus = buyerStatusFilter,
-                onSelectStatus = { nextStatus ->
-                    buyerStatusFilter = if (buyerStatusFilter == nextStatus) null else nextStatus
-                    showAllBuyers = false
-                }
-            )
-        }
-
-        if (displayedBuyers.isEmpty()) {
-            item {
-                GlassSurfaceCard(
-                    modifier = Modifier.padding(horizontal = 18.dp),
-                    cornerRadius = 20.dp
-                ) {
-                    Text(
-                        text = if (buyerSearchQuery.isNotBlank() || buyerStatusFilter != null) {
-                            "Tidak ada pembeli / unit yang cocok dengan pencarian atau status tersebut."
-                        } else {
-                            "Belum ada data pembeli pada proyek ini untuk filter aktif."
-                        },
-                        color = TanriseColors.TextSecondary,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp)
-                    )
-                }
-            }
-        } else {
-            itemsIndexed(
-                items = displayedBuyers,
-                key = { idx, d -> "detail-buyer-$idx-${d.entityCd}-${d.projectNo}-${d.debtorAcct}-${d.lotNo}" }
-            ) { _, debtor ->
-                Box(modifier = Modifier.padding(horizontal = 18.dp)) {
-                    DetailBuyerTerminDropdownCard(
-                        debtor = debtor,
-                        todayYmd = metrics.todayYmd
-                    )
-                }
-            }
-
-            if (filteredBuyers.size > 15 && buyerSearchQuery.isBlank()) {
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 2.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        OutlinedButton(
-                            onClick = { showAllBuyers = !showAllBuyers },
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, TanriseColors.TealPrimary),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = Color.White.copy(alpha = 0.94f),
-                                contentColor = TanriseColors.TealDark
-                            )
-                        ) {
-                            Text(
-                                text = if (showAllBuyers) {
-                                    "Tampilkan 15 Teratas"
-                                } else {
-                                    "Tampilkan Semua (${filteredBuyers.size} pembeli)"
-                                },
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-                }
             }
         }
     }
@@ -1881,7 +1478,7 @@ private fun DetailInventoryTopCard(metrics: ProjectDeepDetailMetrics) {
                     )
                 }
                 Text(
-                    text = "UNIT TERJUAL",
+                    text = "UNITS SOLD",
                     color = TanriseColors.TextSecondary,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -1892,7 +1489,7 @@ private fun DetailInventoryTopCard(metrics: ProjectDeepDetailMetrics) {
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "${metrics.unitCount} unit",
+                text = "${metrics.unitCount} units",
                 color = TanriseColors.TealDeepest,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -1902,7 +1499,7 @@ private fun DetailInventoryTopCard(metrics: ProjectDeepDetailMetrics) {
             Spacer(modifier = Modifier.height(2.dp))
 
             Text(
-                text = "${metrics.customerCount} pembeli • ${metrics.totalTerms} termin",
+                text = "${metrics.customerCount} buyers",
                 color = TanriseColors.TextMuted,
                 fontSize = 11.sp,
                 maxLines = 1,
@@ -1934,7 +1531,7 @@ private fun DetailInventoryTopCard(metrics: ProjectDeepDetailMetrics) {
                     )
                 }
                 Text(
-                    text = "STOK",
+                    text = "STOCK",
                     color = TanriseColors.TextSecondary,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -1945,7 +1542,7 @@ private fun DetailInventoryTopCard(metrics: ProjectDeepDetailMetrics) {
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = metrics.stockCount?.let { "$it unit" } ?: "—",
+                text = metrics.stockCount?.let { "$it units" } ?: "—",
                 color = TanriseColors.TextPrimary,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -1955,13 +1552,7 @@ private fun DetailInventoryTopCard(metrics: ProjectDeepDetailMetrics) {
             Spacer(modifier = Modifier.height(2.dp))
 
             Text(
-                text = metrics.absorptionRate?.let {
-                    "Serapan ${IfcaDashboardAggregator.formatPercent(it)}"
-                } ?: if (metrics.stockCount != null) {
-                    "Unit siap jual"
-                } else {
-                    "Menunggu data stok"
-                },
+                text = if (metrics.stockCount != null) "Available" else "No data",
                 color = TanriseColors.TextMuted,
                 fontSize = 11.sp,
                 maxLines = 1,
@@ -1981,15 +1572,13 @@ private fun DetailFinanceBreakdownCard(metrics: ProjectDeepDetailMetrics) {
     ) {
         DetailSectionHeader(
             icon = Icons.Default.AccountBalanceWallet,
-            iconBg = TanriseColors.TealTint,
-            iconTint = TanriseColors.TealDark,
-            title = "Rincian Keuangan & Posisi Dana",
-            subtitle = "Perbandingan Sales, Cash In, dan dana yang belum masuk"
+            iconBg = TanriseColors.SalesBlueBg,
+            iconTint = TanriseColors.SalesBlueDark,
+            title = "Financial Breakdown"
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Main 3-Number Grid
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2003,7 +1592,7 @@ private fun DetailFinanceBreakdownCard(metrics: ProjectDeepDetailMetrics) {
                 Text(text = "Sales", color = TanriseColors.TextMuted, fontSize = 10.sp)
                 Text(
                     text = IfcaDashboardAggregator.formatRupiah(metrics.sales, concise = true),
-                    color = TanriseColors.TextPrimary,
+                    color = TanriseColors.SalesBlueDark,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -2012,7 +1601,7 @@ private fun DetailFinanceBreakdownCard(metrics: ProjectDeepDetailMetrics) {
                 Text(text = "Cash In", color = TanriseColors.TextMuted, fontSize = 10.sp)
                 Text(
                     text = IfcaDashboardAggregator.formatRupiah(metrics.cashIn, concise = true),
-                    color = TanriseColors.TealDark,
+                    color = TanriseColors.CashInGreenDark,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -2021,10 +1610,10 @@ private fun DetailFinanceBreakdownCard(metrics: ProjectDeepDetailMetrics) {
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.End
             ) {
-                Text(text = "Belum Terbayar", color = TanriseColors.TextMuted, fontSize = 10.sp)
+                Text(text = "Outstanding", color = TanriseColors.TextMuted, fontSize = 10.sp)
                 Text(
                     text = IfcaDashboardAggregator.formatRupiah(metrics.belumTerbayar, concise = true),
-                    color = if (metrics.belumTerbayar > 0.0) TanriseColors.Danger else TanriseColors.Positive,
+                    color = if (metrics.belumTerbayar > 0.0) TanriseColors.Danger else TanriseColors.CashInGreenDark,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -2035,31 +1624,11 @@ private fun DetailFinanceBreakdownCard(metrics: ProjectDeepDetailMetrics) {
 
         ReportStripedProgressTrack(
             ratio = cashRatio,
-            fillColor = TanriseColors.TealPrimary,
+            fillColor = TanriseColors.CashInGreen,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(8.dp)
+                .height(7.dp)
         )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "Cash In ${IfcaDashboardAggregator.formatPercent(metrics.cashInRate)}",
-                color = TanriseColors.TealDark,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Belum masuk ${IfcaDashboardAggregator.formatPercent(metrics.belumMasukRate)}",
-                color = if (metrics.belumTerbayar > 0.0) TanriseColors.Danger else TanriseColors.Positive,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
 
         Spacer(modifier = Modifier.height(10.dp))
         HorizontalDivider(color = TanriseColors.Border.copy(alpha = 0.7f))
@@ -2067,267 +1636,24 @@ private fun DetailFinanceBreakdownCard(metrics: ProjectDeepDetailMetrics) {
 
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             DetailKeyValueRow(
-                label = "Total Sales (Nominal Penuh)",
-                value = IfcaDashboardAggregator.formatRupiah(metrics.sales, concise = false)
+                label = "Total Sales",
+                value = IfcaDashboardAggregator.formatRupiah(metrics.sales, concise = false),
+                valueColor = TanriseColors.SalesBlueDark
             )
             DetailKeyValueRow(
-                label = "Cash In Cair di Bank (${IfcaDashboardAggregator.formatPercent(metrics.cashInRate)})",
+                label = "Cash In",
                 value = IfcaDashboardAggregator.formatRupiah(metrics.cashIn, concise = false),
-                valueColor = TanriseColors.TealDark
+                valueColor = TanriseColors.CashInGreenDark
             )
             DetailKeyValueRow(
-                label = "Tagihan Belum Dibayar Pembeli",
+                label = "Unpaid Invoices",
                 value = IfcaDashboardAggregator.formatRupiah(metrics.belumBayarTagihan, concise = false),
-                valueColor = if (metrics.belumBayarTagihan > 0.0) TanriseColors.Danger else TanriseColors.Positive
+                valueColor = if (metrics.belumBayarTagihan > 0.0) TanriseColors.Danger else TanriseColors.CashInGreenDark
             )
             DetailKeyValueRow(
-                label = "Menunggu Cair (Bank / KPR / Kliring)",
+                label = "Pending Bank / Clearing",
                 value = IfcaDashboardAggregator.formatRupiah(metrics.menungguCair, concise = false),
-                valueColor = if (metrics.menungguCair > 0.0) TanriseColors.Amber else TanriseColors.TextSecondary
-            )
-            if (metrics.unitCount > 0) {
-                DetailKeyValueRow(
-                    label = "Rata-rata Nilai Sales / Unit",
-                    value = IfcaDashboardAggregator.formatRupiah(metrics.avgPerUnit, concise = true)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailTerminBreakdownCard(metrics: ProjectDeepDetailMetrics) {
-    GlassSurfaceCard(
-        modifier = Modifier.padding(horizontal = 18.dp),
-        cornerRadius = 22.dp
-    ) {
-        DetailSectionHeader(
-            icon = Icons.AutoMirrored.Filled.ReceiptLong,
-            iconBg = TanriseColors.AmberBg,
-            iconTint = TanriseColors.Amber,
-            title = "Rincian Termin & Jatuh Tempo",
-            subtitle = "Ringkasan status termin, tunggakan, dan sebaran per bulan"
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        if (!metrics.hasScheduleDetails) {
-            Text(
-                text = "Total ${metrics.totalTerms} termin terjadwal pada proyek ini. Rincian jadwal per termin belum tersedia pada ringkasan saat ini.",
-                color = TanriseColors.TextSecondary,
-                fontSize = 12.sp
-            )
-            return@GlassSurfaceCard
-        }
-
-        // 3 Highlight Tiles for Termin Status
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            DetailTerminMiniTile(
-                title = "Termin Lunas",
-                count = metrics.paidTermsCount,
-                amount = metrics.paidTermsAmount,
-                accent = TanriseColors.Positive,
-                bg = TanriseColors.PositiveBg,
-                modifier = Modifier.weight(1f)
-            )
-            DetailTerminMiniTile(
-                title = "Cicilan",
-                count = metrics.partialTermsCount,
-                amount = metrics.partialRemainingAmount,
-                accent = TanriseColors.Amber,
-                bg = TanriseColors.AmberBg,
-                modifier = Modifier.weight(1f)
-            )
-            DetailTerminMiniTile(
-                title = "Belum Bayar",
-                count = metrics.unpaidTermsCount,
-                amount = metrics.unpaidTermsAmount,
-                accent = TanriseColors.Danger,
-                bg = TanriseColors.DangerBg,
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Overdue Warning Box
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            color = if (metrics.overdueTermsCount > 0) TanriseColors.DangerBg.copy(alpha = 0.65f) else TanriseColors.PositiveBg.copy(alpha = 0.6f),
-            border = BorderStroke(
-                1.dp,
-                if (metrics.overdueTermsCount > 0) TanriseColors.Danger.copy(alpha = 0.3f) else TanriseColors.Positive.copy(alpha = 0.3f)
-            )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    imageVector = if (metrics.overdueTermsCount > 0) Icons.Default.EventBusy else Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    tint = if (metrics.overdueTermsCount > 0) TanriseColors.Danger else TanriseColors.Positive,
-                    modifier = Modifier.size(20.dp)
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (metrics.overdueTermsCount > 0) {
-                            "${metrics.overdueTermsCount} Termin Lewat Jatuh Tempo"
-                        } else {
-                            "Tidak Ada Termin Lewat Jatuh Tempo"
-                        },
-                        color = if (metrics.overdueTermsCount > 0) TanriseColors.Danger else TanriseColors.Positive,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        text = if (metrics.overdueTermsCount > 0) {
-                            "Total tagihan lewat tempo sebesar ${IfcaDashboardAggregator.formatRupiah(metrics.overdueTermsAmount, concise = false)}"
-                        } else {
-                            "Semua jadwal termin yang telah jatuh tempo sudah tertagih"
-                        },
-                        color = TanriseColors.TextPrimary,
-                        fontSize = 11.sp
-                    )
-                }
-            }
-        }
-
-        if (metrics.monthlyActivity.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(color = TanriseColors.Border.copy(alpha = 0.65f))
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CalendarMonth,
-                    contentDescription = null,
-                    tint = TanriseColors.TealPrimary,
-                    modifier = Modifier.size(15.dp)
-                )
-                Text(
-                    text = "Sebaran Termin Per Bulan (${metrics.monthlyActivity.size} bulan aktif)",
-                    color = TanriseColors.TextPrimary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                metrics.monthlyActivity.forEachIndexed { idx, pt ->
-                    val salesRp = pt.scheduledMillions * 1_000_000.0
-                    val cashRp = pt.cashRealizedMillions * 1_000_000.0
-                    val diffRp = (salesRp - cashRp).coerceAtLeast(0.0)
-                    val ratio = if (salesRp > 0.0) (cashRp / salesRp).toFloat().coerceIn(0f, 1f) else 0f
-
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "${pt.label} (${pt.termCount} termin)",
-                                color = TanriseColors.TextPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = if (diffRp > 0.0) {
-                                    "Kurang ${IfcaDashboardAggregator.formatRupiah(diffRp, concise = true)}"
-                                } else {
-                                    "Penuh"
-                                },
-                                color = if (diffRp > 0.0) TanriseColors.Danger else TanriseColors.Positive,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        ReportStripedProgressTrack(
-                            ratio = ratio,
-                            fillColor = TanriseColors.TealPrimary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(5.dp)
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Sales ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)}",
-                                color = TanriseColors.TextSecondary,
-                                fontSize = 10.sp
-                            )
-                            Text(
-                                text = "Cash In ${IfcaDashboardAggregator.formatRupiah(cashRp, concise = true)}",
-                                color = TanriseColors.TealDark,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-
-                    if (idx < metrics.monthlyActivity.lastIndex) {
-                        HorizontalDivider(color = TanriseColors.Border.copy(alpha = 0.5f))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailTerminMiniTile(
-    title: String,
-    count: Int,
-    amount: Double,
-    accent: Color,
-    bg: Color,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = bg.copy(alpha = 0.55f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.25f))
-    ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = title,
-                color = accent,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
-            )
-            Text(
-                text = "$count termin",
-                color = TanriseColors.TextPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1
-            )
-            Text(
-                text = IfcaDashboardAggregator.formatRupiah(amount, concise = true),
-                color = TanriseColors.TextSecondary,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
+                valueColor = if (metrics.menungguCair > 0.0) TanriseColors.Danger else TanriseColors.TextSecondary
             )
         }
     }
@@ -2335,12 +1661,6 @@ private fun DetailTerminMiniTile(
 
 @Composable
 private fun DetailKprFinancingCard(metrics: ProjectDeepDetailMetrics) {
-    val kprRate = if (metrics.kprTotalAmount > 0.0) {
-        (metrics.kprCashRealized / metrics.kprTotalAmount) * 100.0
-    } else {
-        0.0
-    }
-
     GlassSurfaceCard(
         modifier = Modifier.padding(horizontal = 18.dp),
         cornerRadius = 22.dp
@@ -2349,65 +1669,66 @@ private fun DetailKprFinancingCard(metrics: ProjectDeepDetailMetrics) {
             icon = Icons.Default.AccountBalance,
             iconBg = Color(0xFFEDE9FE),
             iconTint = Color(0xFF7C3AED),
-            title = "Informasi Pencairan KPR / Bank",
-            subtitle = "${metrics.kprTermsCount} termin pembiayaan bank"
+            title = "KPR Bank"
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        DetailKeyValueRow(
-            label = "Total Nilai Pembiayaan KPR",
-            value = IfcaDashboardAggregator.formatRupiah(metrics.kprTotalAmount, concise = true)
-        )
-        Spacer(modifier = Modifier.height(5.dp))
-        DetailKeyValueRow(
-            label = "Sudah Cair dari Bank (${IfcaDashboardAggregator.formatPercent(kprRate)})",
-            value = IfcaDashboardAggregator.formatRupiah(metrics.kprCashRealized, concise = true),
-            valueColor = TanriseColors.TealDark
-        )
-        Spacer(modifier = Modifier.height(5.dp))
-        DetailKeyValueRow(
-            label = "Menunggu Pencairan Bank",
-            value = IfcaDashboardAggregator.formatRupiah(metrics.kprWaitingAmount, concise = true),
-            valueColor = if (metrics.kprWaitingAmount > 0.0) TanriseColors.Amber else TanriseColors.Positive
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            DetailKeyValueRow(
+                label = "Total Mortgage Financing",
+                value = IfcaDashboardAggregator.formatRupiah(metrics.kprTotalAmount, concise = false),
+                valueColor = TanriseColors.SalesBlueDark
+            )
+            DetailKeyValueRow(
+                label = "Disbursed",
+                value = IfcaDashboardAggregator.formatRupiah(metrics.kprCashRealized, concise = false),
+                valueColor = TanriseColors.CashInGreenDark
+            )
+            DetailKeyValueRow(
+                label = "Pending Bank Disbursement",
+                value = IfcaDashboardAggregator.formatRupiah(metrics.kprWaitingAmount, concise = false),
+                valueColor = if (metrics.kprWaitingAmount > 0.0) TanriseColors.Danger else TanriseColors.CashInGreenDark
+            )
+        }
 
         if (metrics.bankBreakdown.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = TanriseColors.Border.copy(alpha = 0.65f))
-            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = TanriseColors.Border.copy(alpha = 0.7f))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 metrics.bankBreakdown.forEach { bank ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(Color(0xFFF8FCFB))
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                            .border(1.dp, TanriseColors.SoftMintBorder, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${bank.bankCode} (${bank.termCount} termin)",
+                                text = bank.bankCode,
                                 color = TanriseColors.TextPrimary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
                             Text(
-                                text = "Cair ${IfcaDashboardAggregator.formatRupiah(bank.cashRealized, concise = true)} / ${IfcaDashboardAggregator.formatRupiah(bank.totalAmount, concise = true)}",
+                                text = "${IfcaDashboardAggregator.formatRupiah(bank.cashRealized, concise = true)} / ${IfcaDashboardAggregator.formatRupiah(bank.totalAmount, concise = true)}",
                                 color = TanriseColors.TextSecondary,
                                 fontSize = 10.sp
                             )
                         }
                         Text(
                             text = if (bank.waitingAmount > 0.0) {
-                                "Sisa ${IfcaDashboardAggregator.formatRupiah(bank.waitingAmount, concise = true)}"
+                                "Outstanding ${IfcaDashboardAggregator.formatRupiah(bank.waitingAmount, concise = true)}"
                             } else {
-                                "Cair penuh"
+                                "Paid"
                             },
-                            color = if (bank.waitingAmount > 0.0) TanriseColors.Amber else TanriseColors.Positive,
+                            color = if (bank.waitingAmount > 0.0) TanriseColors.Danger else TanriseColors.CashInGreenDark,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -2428,15 +1749,13 @@ private fun DetailClusterBreakdownCard(clusters: List<ClusterDetailMetric>) {
             icon = Icons.Default.Layers,
             iconBg = TanriseColors.TealTint,
             iconTint = TanriseColors.TealDark,
-            title = "Rincian Per Cluster / Tipe (${clusters.size})",
-            subtitle = "Performa penjualan dan penagihan tiap cluster"
+            title = "By Cluster (${clusters.size})"
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             clusters.forEach { cluster ->
-                val pct = if (cluster.sales > 0.0) (cluster.cashIn / cluster.sales) * 100.0 else 0.0
                 val ratio = if (cluster.sales > 0.0) (cluster.cashIn / cluster.sales).toFloat().coerceIn(0f, 1f) else 0f
 
                 Surface(
@@ -2466,8 +1785,8 @@ private fun DetailClusterBreakdownCard(clusters: List<ClusterDetailMetric>) {
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                text = "${cluster.unitCount} unit • ${IfcaDashboardAggregator.formatPercent(pct)}",
-                                color = TanriseColors.TealDark,
+                                text = "${cluster.unitCount} units",
+                                color = TanriseColors.TextSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -2475,7 +1794,7 @@ private fun DetailClusterBreakdownCard(clusters: List<ClusterDetailMetric>) {
 
                         ReportStripedProgressTrack(
                             ratio = ratio,
-                            fillColor = TanriseColors.TealPrimary,
+                            fillColor = TanriseColors.CashInGreen,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(5.dp)
@@ -2487,665 +1806,21 @@ private fun DetailClusterBreakdownCard(clusters: List<ClusterDetailMetric>) {
                         ) {
                             Text(
                                 text = "Sales: ${IfcaDashboardAggregator.formatRupiah(cluster.sales, concise = true)}",
-                                color = TanriseColors.TextSecondary,
-                                fontSize = 10.sp
+                                color = TanriseColors.SalesBlueDark,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = "Cash In: ${IfcaDashboardAggregator.formatRupiah(cluster.cashIn, concise = true)}",
-                                color = TanriseColors.TealDark,
+                                color = TanriseColors.CashInGreenDark,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Sisa: ${IfcaDashboardAggregator.formatRupiah(cluster.belumTerbayar, concise = true)}",
-                                color = if (cluster.belumTerbayar > 0.0) TanriseColors.Danger else TanriseColors.Positive,
+                                text = "Outstanding: ${IfcaDashboardAggregator.formatRupiah(cluster.belumTerbayar, concise = true)}",
+                                color = if (cluster.belumTerbayar > 0.0) TanriseColors.Danger else TanriseColors.CashInGreenDark,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailBuyerTerminHeaderCard(
-    totalBuyers: Int,
-    filteredCount: Int,
-    debtors: List<SalesDebtorDto>,
-    searchQuery: String,
-    onSearchQueryChange: (String) -> Unit,
-    selectedStatus: String?,
-    onSelectStatus: (String?) -> Unit
-) {
-    val unpaidCount = remember(debtors) {
-        debtors.count { it.overallStatus.equals(PaymentStatusType.BELUM_BAYAR.apiValue, ignoreCase = true) }
-    }
-    val partialCount = remember(debtors) {
-        debtors.count { it.overallStatus.equals(PaymentStatusType.SEBAGIAN.apiValue, ignoreCase = true) }
-    }
-    val paidCount = remember(debtors) {
-        debtors.count { it.overallStatus.equals(PaymentStatusType.LUNAS.apiValue, ignoreCase = true) }
-    }
-
-    GlassSurfaceCard(
-        modifier = Modifier.padding(horizontal = 18.dp),
-        cornerRadius = 22.dp
-    ) {
-        DetailSectionHeader(
-            icon = Icons.Default.Person,
-            iconBg = TanriseColors.TealTint,
-            iconTint = TanriseColors.TealDark,
-            title = "Rincian Termin Per Pembeli ($filteredCount)",
-            subtitle = "Ketuk pembeli untuk membuka daftar & detail tiap termin"
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = onSearchQueryChange,
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = {
-                Text(
-                    text = "Cari nama pembeli, lot/unit, atau cluster...",
-                    color = TanriseColors.TextMuted,
-                    fontSize = 12.sp
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Search,
-                    contentDescription = "Cari pembeli",
-                    tint = TanriseColors.TealPrimary,
-                    modifier = Modifier.size(17.dp)
-                )
-            },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchQueryChange("") }) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Hapus",
-                            tint = TanriseColors.TextSecondary,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                }
-            },
-            shape = RoundedCornerShape(14.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = TanriseColors.TealPrimary,
-                unfocusedBorderColor = TanriseColors.SoftMintBorder,
-                focusedContainerColor = Color(0xFFF9FCFB),
-                unfocusedContainerColor = Color(0xFFF9FCFB),
-                focusedTextColor = TanriseColors.TextPrimary,
-                unfocusedTextColor = TanriseColors.TextPrimary
-            ),
-            singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            DetailBuyerFilterChip(
-                label = "Semua ($totalBuyers)",
-                selected = selectedStatus == null,
-                onClick = { onSelectStatus(null) }
-            )
-            DetailBuyerFilterChip(
-                label = "Belum Bayar ($unpaidCount)",
-                selected = selectedStatus == PaymentStatusType.BELUM_BAYAR.apiValue,
-                onClick = { onSelectStatus(PaymentStatusType.BELUM_BAYAR.apiValue) }
-            )
-            DetailBuyerFilterChip(
-                label = "Cicilan ($partialCount)",
-                selected = selectedStatus == PaymentStatusType.SEBAGIAN.apiValue,
-                onClick = { onSelectStatus(PaymentStatusType.SEBAGIAN.apiValue) }
-            )
-            DetailBuyerFilterChip(
-                label = "Lunas ($paidCount)",
-                selected = selectedStatus == PaymentStatusType.LUNAS.apiValue,
-                onClick = { onSelectStatus(PaymentStatusType.LUNAS.apiValue) }
-            )
-        }
-    }
-}
-
-@Composable
-private fun DetailBuyerFilterChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .clip(RoundedCornerShape(99.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(99.dp),
-        color = if (selected) TanriseColors.TealDark else Color(0xFFF2F7F6),
-        border = BorderStroke(
-            1.dp,
-            if (selected) TanriseColors.TealDark else TanriseColors.SoftMintBorder
-        )
-    ) {
-        Text(
-            text = label,
-            color = if (selected) Color.White else TanriseColors.TextSecondary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-        )
-    }
-}
-
-@Composable
-private fun DetailBuyerTerminDropdownCard(
-    debtor: SalesDebtorDto,
-    todayYmd: String
-) {
-    var expanded by remember(debtor.debtorAcct, debtor.lotNo) { mutableStateOf(false) }
-
-    val displayName = debtor.customerName.trim().let {
-        if (it.isBlank() || it == "-") "Pembeli (${debtor.debtorAcct})" else it
-    }
-    val statusType = PaymentStatusType.fromRaw(debtor.overallStatus)
-    val salesAmt = debtor.totalScheduled
-    val cashInAmt = debtor.totalCashRealized
-    val belumTerbayarAmt = (salesAmt - cashInAmt).coerceAtLeast(0.0)
-    val cashRate = if (salesAmt > 0.0) (cashInAmt / salesAmt) * 100.0 else 0.0
-    val cashRatio = if (salesAmt > 0.0) (cashInAmt / salesAmt).toFloat().coerceIn(0f, 1f) else 0f
-
-    val sortedSchedules = remember(debtor.schedules) {
-        debtor.schedules.sortedWith(
-            compareBy<SalesScheduleDto> { it.seqNo }
-                .thenBy { it.dueDate.orEmpty() }
-        )
-    }
-    val overdueCount = remember(sortedSchedules, todayYmd) {
-        sortedSchedules.count { sched ->
-            val dueYmd = sched.dueDate?.trim()?.take(10).orEmpty()
-            val unpaidCash = (sched.totalAmt - sched.cashRealizedAmt).coerceAtLeast(0.0)
-            val hasUnpaid = sched.balAmt > 1.0 || unpaidCash > 1.0
-            dueYmd.length == 10 && dueYmd[4] == '-' && dueYmd[7] == '-' && hasUnpaid && dueYmd < todayYmd
-        }
-    }
-
-    val unitSubtitle = buildString {
-        if (debtor.lotNo.isNotBlank()) append("Lot ${debtor.lotNo.trim()}")
-        val cluster = debtor.clusterName?.trim().orEmpty()
-        if (cluster.isNotBlank() && cluster != "-") {
-            if (isNotEmpty()) append(" • ")
-            append(cluster)
-        }
-        val proj = debtor.projectName.trim()
-        if (proj.isNotBlank() && isEmpty()) append(proj)
-    }
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .clickable { expanded = !expanded },
-        shape = RoundedCornerShape(20.dp),
-        color = Color.White.copy(alpha = 0.94f),
-        border = BorderStroke(
-            1.dp,
-            if (expanded) TanriseColors.TealPrimary.copy(alpha = 0.55f) else TanriseColors.SoftMintBorder
-        ),
-        shadowElevation = if (expanded) 5.dp else 2.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = displayName,
-                        color = TanriseColors.TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (unitSubtitle.isNotBlank()) {
-                        Text(
-                            text = unitSubtitle,
-                            color = TanriseColors.TealPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(statusType.bgColor)
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    ) {
-                        Text(
-                            text = ownerStatusLabel(statusType),
-                            color = statusType.color,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                    Icon(
-                        imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = if (expanded) "Tutup termin" else "Lihat termin",
-                        tint = TanriseColors.TealDark,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFF4FAF8))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = "Sales", color = TanriseColors.TextMuted, fontSize = 9.sp)
-                    Text(
-                        text = IfcaDashboardAggregator.formatRupiah(salesAmt, concise = true),
-                        color = TanriseColors.TextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Cash In (${IfcaDashboardAggregator.formatPercent(cashRate)})",
-                        color = TanriseColors.TextMuted,
-                        fontSize = 9.sp,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = IfcaDashboardAggregator.formatRupiah(cashInAmt, concise = true),
-                        color = TanriseColors.TealDark,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1
-                    )
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.End
-                ) {
-                    Text(text = "Belum Terbayar", color = TanriseColors.TextMuted, fontSize = 9.sp)
-                    Text(
-                        text = IfcaDashboardAggregator.formatRupiah(belumTerbayarAmt, concise = true),
-                        color = if (belumTerbayarAmt > 0.0) TanriseColors.Danger else TanriseColors.Positive,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ReportStripedProgressTrack(
-                    ratio = cashRatio,
-                    fillColor = statusType.color,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(5.dp)
-                )
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = TanriseColors.SoftMintPanel
-                ) {
-                    Text(
-                        text = "${sortedSchedules.size.takeIf { it > 0 } ?: debtor.totalTerms} termin",
-                        color = TanriseColors.TealDark,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                    )
-                }
-                if (overdueCount > 0) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = TanriseColors.DangerBg
-                    ) {
-                        Text(
-                            text = "$overdueCount lewat tempo",
-                            color = TanriseColors.Danger,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-            }
-
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    HorizontalDivider(color = TanriseColors.Border.copy(alpha = 0.7f))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Daftar Termin (${sortedSchedules.size})",
-                            color = TanriseColors.TextPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = "Ketuk termin untuk rincian",
-                            color = TanriseColors.TextMuted,
-                            fontSize = 10.sp
-                        )
-                    }
-
-                    if (sortedSchedules.isEmpty()) {
-                        Text(
-                            text = "Detail jadwal termin belum tersedia pada filter atau halaman aktif.",
-                            color = TanriseColors.TextSecondary,
-                            fontSize = 11.sp
-                        )
-                    } else {
-                        // Indented nested list ("menjorok ke dalam")
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 10.dp)
-                                .border(
-                                    width = 1.dp,
-                                    color = TanriseColors.SoftMintBorder,
-                                    shape = RoundedCornerShape(14.dp)
-                                )
-                                .background(
-                                    color = Color(0xFFF9FCFB),
-                                    shape = RoundedCornerShape(14.dp)
-                                )
-                                .padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            sortedSchedules.forEach { sched ->
-                                DetailScheduleNestedDropdownRow(
-                                    schedule = sched,
-                                    todayYmd = todayYmd
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailScheduleNestedDropdownRow(
-    schedule: SalesScheduleDto,
-    todayYmd: String
-) {
-    var open by remember(schedule.seqNo, schedule.dueDate, schedule.totalAmt) { mutableStateOf(false) }
-
-    val statusType = PaymentStatusType.fromRaw(schedule.status)
-    val terminLabel = schedule.descs?.trim()?.ifBlank { null }
-        ?: schedule.category?.trim()?.ifBlank { null }
-        ?: "Termin #${schedule.seqNo}"
-    val categoryLabel = schedule.category?.trim().orEmpty()
-    val cashInAmt = schedule.cashRealizedAmt
-    val belumTerbayarAmt = (schedule.totalAmt - cashInAmt).coerceAtLeast(0.0)
-    val waitingCairAmt = (schedule.allocationAmt - cashInAmt).coerceAtLeast(0.0)
-    val dueYmd = schedule.dueDate?.trim()?.take(10).orEmpty()
-    val isOverdue = dueYmd.length == 10 &&
-        dueYmd[4] == '-' &&
-        dueYmd[7] == '-' &&
-        (schedule.balAmt > 1.0 || belumTerbayarAmt > 1.0) &&
-        dueYmd < todayYmd
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { open = !open },
-        shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        border = BorderStroke(
-            1.dp,
-            if (open) TanriseColors.TealPrimary.copy(alpha = 0.45f) else TanriseColors.Border.copy(alpha = 0.85f)
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = "#${schedule.seqNo} • $terminLabel",
-                        color = TanriseColors.TextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CalendarToday,
-                            contentDescription = null,
-                            tint = if (isOverdue) TanriseColors.Danger else TanriseColors.TextMuted,
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Text(
-                            text = IfcaDashboardAggregator.formatDateReadable(schedule.dueDate),
-                            color = if (isOverdue) TanriseColors.Danger else TanriseColors.TextSecondary,
-                            fontSize = 10.sp,
-                            fontWeight = if (isOverdue) FontWeight.Bold else FontWeight.Normal
-                        )
-                        if (isOverdue) {
-                            Text(
-                                text = "• Lewat Tempo",
-                                color = TanriseColors.Danger,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(statusType.bgColor)
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
-                    ) {
-                        Text(
-                            text = ownerStatusLabel(statusType),
-                            color = statusType.color,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                    Icon(
-                        imageVector = if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = if (open) "Tutup detail termin" else "Buka detail termin",
-                        tint = TanriseColors.TextMuted,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Tagihan: ${IfcaDashboardAggregator.formatRupiah(schedule.totalAmt, concise = true)}",
-                    color = TanriseColors.TextSecondary,
-                    fontSize = 10.sp
-                )
-                Text(
-                    text = "Cash In: ${IfcaDashboardAggregator.formatRupiah(cashInAmt, concise = true)}",
-                    color = TanriseColors.TealDark,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = if (belumTerbayarAmt > 0.0) {
-                        "Sisa: ${IfcaDashboardAggregator.formatRupiah(belumTerbayarAmt, concise = true)}"
-                    } else {
-                        "Lunas"
-                    },
-                    color = if (belumTerbayarAmt > 0.0) TanriseColors.Danger else TanriseColors.Positive,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            AnimatedVisibility(
-                visible = open,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 8.dp, top = 4.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFFF3FAF8))
-                        .border(1.dp, TanriseColors.SoftMintBorder, RoundedCornerShape(10.dp))
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    if (categoryLabel.isNotBlank()) {
-                        DetailKeyValueRow(
-                            label = "Skema Pembayaran",
-                            value = categoryLabel
-                        )
-                    }
-                    DetailKeyValueRow(
-                        label = "Nominal Tagihan",
-                        value = IfcaDashboardAggregator.formatRupiah(schedule.totalAmt, concise = false)
-                    )
-                    DetailKeyValueRow(
-                        label = "Cash In Cair di Bank",
-                        value = IfcaDashboardAggregator.formatRupiah(cashInAmt, concise = false),
-                        valueColor = TanriseColors.TealDark
-                    )
-                    DetailKeyValueRow(
-                        label = "Belum Terbayar",
-                        value = IfcaDashboardAggregator.formatRupiah(belumTerbayarAmt, concise = false),
-                        valueColor = if (belumTerbayarAmt > 0.0) TanriseColors.Danger else TanriseColors.Positive
-                    )
-                    if (waitingCairAmt > 1.0) {
-                        DetailKeyValueRow(
-                            label = "Menunggu Cair Bank",
-                            value = IfcaDashboardAggregator.formatRupiah(waitingCairAmt, concise = false),
-                            valueColor = TanriseColors.Amber
-                        )
-                    }
-                    if (!schedule.realizationDate.isNullOrBlank()) {
-                        DetailKeyValueRow(
-                            label = "Tanggal Realisasi",
-                            value = IfcaDashboardAggregator.formatDateReadable(schedule.realizationDate)
-                        )
-                    }
-                    val bankLabel = schedule.financierCd?.trim()?.takeIf { it.isNotBlank() }
-                        ?: schedule.realizations?.kprTranches?.firstOrNull()?.bankCd?.trim()?.takeIf { it.isNotBlank() }
-                    if (!bankLabel.isNullOrBlank()) {
-                        DetailKeyValueRow(
-                            label = "Bank / Pembiayaan",
-                            value = bankLabel
-                        )
-                    }
-                    val docNo = schedule.orNo?.trim()?.takeIf { it.isNotBlank() }
-                        ?: schedule.creditDoc?.trim()?.takeIf { it.isNotBlank() }
-                    if (!docNo.isNullOrBlank()) {
-                        DetailKeyValueRow(
-                            label = "No. Bukti / OR",
-                            value = docNo
-                        )
-                    }
-                    val allocations = schedule.realizations?.allocations.orEmpty()
-                    if (allocations.isNotEmpty()) {
-                        HorizontalDivider(color = TanriseColors.Border.copy(alpha = 0.6f))
-                        Text(
-                            text = "Riwayat Bukti Pembayaran (${allocations.size})",
-                            color = TanriseColors.TextPrimary,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        allocations.forEach { alloc ->
-                            val allocLabel = alloc.orNo?.trim()?.takeIf { it.isNotBlank() }
-                                ?: alloc.allocNo?.trim()?.takeIf { it.isNotBlank() }
-                                ?: alloc.type?.trim()?.takeIf { it.isNotBlank() }
-                                ?: "Pembayaran"
-                            val dateSuffix = alloc.allocDate?.trim()?.takeIf { it.isNotBlank() }
-                                ?.let { " • ${IfcaDashboardAggregator.formatDateReadable(it)}" }
-                                .orEmpty()
-                            DetailKeyValueRow(
-                                label = "$allocLabel$dateSuffix",
-                                value = IfcaDashboardAggregator.formatRupiah(alloc.allocAmt, concise = true),
-                                valueColor = TanriseColors.TealDark
                             )
                         }
                     }
@@ -3165,7 +1840,7 @@ private fun DetailSectionHeader(
     iconBg: Color,
     iconTint: Color,
     title: String,
-    subtitle: String
+    subtitle: String = ""
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -3193,11 +1868,13 @@ private fun DetailSectionHeader(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.ExtraBold
             )
-            Text(
-                text = subtitle,
-                color = TanriseColors.TextMuted,
-                fontSize = 11.sp
-            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    color = TanriseColors.TextMuted,
+                    fontSize = 11.sp
+                )
+            }
         }
     }
 }
@@ -3226,75 +1903,6 @@ private fun DetailKeyValueRow(
             fontSize = 12.sp,
             fontWeight = FontWeight.ExtraBold
         )
-    }
-}
-
-@Composable
-private fun DetailBackChip(
-    label: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, TanriseColors.SoftMintBorder),
-        shadowElevation = 2.dp
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Kembali",
-                tint = TanriseColors.TealDark,
-                modifier = Modifier.size(15.dp)
-            )
-            Text(
-                text = label,
-                color = TanriseColors.TealDark,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-        }
-    }
-}
-
-@Composable
-private fun DetailSecondaryChip(
-    label: String = "Ganti BU",
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = TanriseColors.SoftMintPanel,
-        border = BorderStroke(1.dp, TanriseColors.SoftMintBorder)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Apartment,
-                contentDescription = label,
-                tint = TanriseColors.TealDark,
-                modifier = Modifier.size(14.dp)
-            )
-            Text(
-                text = label,
-                color = TanriseColors.TealDark,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
     }
 }
 

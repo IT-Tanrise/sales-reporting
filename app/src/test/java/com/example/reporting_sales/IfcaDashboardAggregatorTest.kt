@@ -652,4 +652,62 @@ class IfcaDashboardAggregatorTest {
         assertEquals("2026-04-01", detail.todayYmd)
         assertTrue(detail.monthlyActivity.isNotEmpty())
     }
+
+    @Test
+    fun availableStockJsonAndProjectAnalyticsPreserveStockCount() {
+        val rawJson = """
+            {
+              "status": "success",
+              "summary": {
+                "total_scheduled": 19631715161,
+                "total_realized": 17268373821,
+                "total_outstanding": 2363341340,
+                "total_cash_realized": 14100567821,
+                "total_cash_outstanding": 5754947340,
+                "total_customers": 29,
+                "total_units": 29,
+                "total_schedules": 159,
+                "total_available_stock": 37
+              },
+              "data": [],
+              "project_breakdown": [
+                {
+                  "project_no": "0047001",
+                  "project_name": "GRAND SUNRISE",
+                  "entity_cd": "0047",
+                  "entity_name": "PT JAYA SUKSES MAKMUR SENTOSA (GRAND SUNRISE)",
+                  "unit_count": 29,
+                  "available_stock": 37,
+                  "total_scheduled": 19631715161,
+                  "total_realized": 17268373821,
+                  "total_outstanding": 2363341340,
+                  "total_cash_realized": 14100567821,
+                  "total_cash_outstanding": 5754947340
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
+        val parsed = moshi.adapter(SalesReportResponse::class.java).fromJson(rawJson)!!
+
+        assertEquals(37, parsed.summary.totalAvailableStock)
+        assertEquals(37, parsed.summary.effectiveTotalStock)
+        assertEquals(37, parsed.projectBreakdown.single().availableStock)
+        assertEquals(37, parsed.projectBreakdown.single().effectiveStock)
+
+        val debtors = listOf(
+            sampleDebtor(
+                debtorAcct = "GS-1",
+                customerName = "ANDI",
+                projectNo = "0047001",
+                projectName = "GRAND SUNRISE"
+            ).copy(entityCd = "0047", entityName = "PT JAYA SUKSES MAKMUR SENTOSA (GRAND SUNRISE)")
+        )
+        val analytics = IfcaDashboardAggregator.buildProjectAnalytics(
+            debtors = debtors,
+            serverProjectBreakdown = parsed.projectBreakdown
+        )
+        assertEquals(37, analytics.single().stockCount)
+    }
 }

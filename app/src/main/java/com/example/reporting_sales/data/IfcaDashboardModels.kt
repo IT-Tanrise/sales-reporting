@@ -14,9 +14,9 @@ enum class PaymentStatusType(
     val color: Color,
     val bgColor: Color
 ) {
-    LUNAS("lunas", "Lunas", TanriseColors.Positive, TanriseColors.PositiveBg),
-    SEBAGIAN("sebagian", "Sebagian", TanriseColors.Amber, TanriseColors.AmberBg),
-    BELUM_BAYAR("belum_bayar", "Belum Bayar", TanriseColors.Danger, TanriseColors.DangerBg);
+    LUNAS("lunas", "Paid", TanriseColors.Positive, TanriseColors.PositiveBg),
+    SEBAGIAN("sebagian", "Installment", TanriseColors.Amber, TanriseColors.AmberBg),
+    BELUM_BAYAR("belum_bayar", "Unpaid", TanriseColors.Danger, TanriseColors.DangerBg);
 
     companion object {
         fun fromRaw(raw: String?): PaymentStatusType = when (raw?.lowercase()) {
@@ -51,9 +51,9 @@ data class IfcaFilterOptions(
         "Lainnya"
     ),
     val statuses: List<StatusOptionDto> = listOf(
-        StatusOptionDto("lunas", "Lunas"),
-        StatusOptionDto("sebagian", "Sebagian"),
-        StatusOptionDto("belum_bayar", "Belum Bayar")
+        StatusOptionDto("lunas", "Paid"),
+        StatusOptionDto("sebagian", "Installment"),
+        StatusOptionDto("belum_bayar", "Unpaid")
     )
 )
 

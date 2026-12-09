@@ -145,7 +145,7 @@ fun IfcaExecutiveHeader(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Sales Report",
+                                text = "PRES",
                                 color = TanriseColors.TextPrimary,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 17.sp,
@@ -1743,29 +1743,29 @@ fun monthLabelShort(month: Int?): String = when (month) {
     2 -> "Feb"
     3 -> "Mar"
     4 -> "Apr"
-    5 -> "Mei"
+    5 -> "May"
     6 -> "Jun"
     7 -> "Jul"
-    8 -> "Agu"
+    8 -> "Aug"
     9 -> "Sep"
-    10 -> "Okt"
+    10 -> "Oct"
     11 -> "Nov"
-    12 -> "Des"
-    else -> "Semua"
+    12 -> "Dec"
+    else -> "All"
 }
 
 fun monthLabelFull(month: Int?): String = when (month) {
-    1 -> "Januari"
-    2 -> "Februari"
-    3 -> "Maret"
+    1 -> "January"
+    2 -> "February"
+    3 -> "March"
     4 -> "April"
-    5 -> "Mei"
-    6 -> "Juni"
-    7 -> "Juli"
-    8 -> "Agustus"
+    5 -> "May"
+    6 -> "June"
+    7 -> "July"
+    8 -> "August"
     9 -> "September"
-    10 -> "Oktober"
+    10 -> "October"
     11 -> "November"
-    12 -> "Desember"
-    else -> "Semua Bulan"
+    12 -> "December"
+    else -> "All Months"
 }

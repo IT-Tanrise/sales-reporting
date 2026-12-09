@@ -120,7 +120,11 @@ fun resolveProjectPhotoRes(
     return when {
         name.contains("grand sunrise") || name.contains("grandsunrise") ->
             R.drawable.proj_grand_sunrise
-        name.contains("elevare") || name.contains("villa") || name.contains("hill") ->
+        name.contains("halimun") ->
+            R.drawable.proj_halimun_fajar
+        name.contains("elevare") ->
+            R.drawable.proj_elevare_boulevard
+        name.contains("villa") || name.contains("hill") ->
             R.drawable.proj_taman_dayu_villas
         name.contains("cluster") ->
             R.drawable.proj_taman_dayu_cluster
@@ -216,7 +220,7 @@ fun IfcaDebtorDetailDialog(
                                                 .background(statusType.color)
                                         )
                                         Text(
-                                            text = "${statusType.label} • ${IfcaDashboardAggregator.formatPercent(debtor.collectionRate)} Piutang",
+                                            text = "${statusType.label} • ${IfcaDashboardAggregator.formatPercent(debtor.collectionRate)} Billed",
                                             color = statusType.color,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold
@@ -226,13 +230,13 @@ fun IfcaDebtorDetailDialog(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0x28FDE68A))
-                                        .border(1.dp, Color(0x66FDE68A), RoundedCornerShape(8.dp))
+                                        .background(TanriseColors.CashInGreenBg)
+                                        .border(1.dp, TanriseColors.CashInGreenBorder, RoundedCornerShape(8.dp))
                                         .padding(horizontal = 9.dp, vertical = 4.dp)
                                 ) {
                                     Text(
-                                        text = "${IfcaDashboardAggregator.formatPercent(debtor.cashCollectionRate)} Cair",
-                                        color = Color(0xFFFDE68A),
+                                        text = "${IfcaDashboardAggregator.formatPercent(debtor.cashCollectionRate)} Cash In",
+                                        color = TanriseColors.CashInGreenDark,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -252,7 +256,7 @@ fun IfcaDebtorDetailDialog(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Tutup",
+                                    contentDescription = "Close",
                                     tint = Color.White,
                                     modifier = Modifier.size(17.dp)
                                 )
@@ -312,7 +316,7 @@ fun IfcaDebtorDetailDialog(
                                     .padding(horizontal = 9.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = "Debitur: ${debtor.debtorAcct}",
+                                    text = "Debtor: ${debtor.debtorAcct}",
                                     color = Color(0xFFE0F2F0),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Medium,
@@ -370,7 +374,7 @@ fun IfcaDebtorDetailDialog(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "TOTAL TANGGUNGAN KONTRAK",
+                                            text = "TOTAL CONTRACT VALUE",
                                             color = TanriseColors.TextMuted,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
@@ -379,7 +383,7 @@ fun IfcaDebtorDetailDialog(
                                         Spacer(modifier = Modifier.height(3.dp))
                                         Text(
                                             text = IfcaDashboardAggregator.formatRupiah(debtor.totalScheduled),
-                                            color = TanriseColors.TealDark,
+                                            color = TanriseColors.SalesBlueDark,
                                             fontSize = 20.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             letterSpacing = (-0.3).sp
@@ -401,7 +405,7 @@ fun IfcaDebtorDetailDialog(
                                     }
                                 }
 
-                                // Two-column Realisasi Piutang vs Realisasi Kas Cair cards
+                                // Two-column Billed Realization vs Cash In cards
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -413,35 +417,35 @@ fun IfcaDebtorDetailDialog(
                                             .weight(1f)
                                             .fillMaxHeight()
                                             .clip(RoundedCornerShape(14.dp))
-                                            .background(Color(0xFFF3FAF8))
-                                            .border(1.dp, Color(0xFFCDE7E2), RoundedCornerShape(14.dp))
+                                            .background(TanriseColors.SalesBlueBg)
+                                            .border(1.dp, TanriseColors.SalesBlueBorder, RoundedCornerShape(14.dp))
                                             .padding(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
-                                            text = "Piutang Realisasi (${IfcaDashboardAggregator.formatPercent(debtor.collectionRate)})",
+                                            text = "Billed Realized (${IfcaDashboardAggregator.formatPercent(debtor.collectionRate)})",
                                             color = TanriseColors.TextSecondary,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Medium
                                         )
                                         Text(
                                             text = IfcaDashboardAggregator.formatRupiah(debtor.totalRealized),
-                                            color = TanriseColors.Positive,
+                                            color = TanriseColors.SalesBlueDark,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                         HorizontalDivider(
-                                            color = Color(0xFFD5EBE7),
+                                            color = TanriseColors.SalesBlueBorder,
                                             modifier = Modifier.padding(vertical = 2.dp)
                                         )
                                         Text(
-                                            text = "Sisa Piutang",
+                                            text = "Remaining Billed",
                                             color = TanriseColors.TextMuted,
                                             fontSize = 9.sp
                                         )
                                         Text(
                                             text = IfcaDashboardAggregator.formatRupiah(debtor.totalOutstanding),
-                                            color = if (debtor.totalOutstanding > 0.0) TanriseColors.Danger else TanriseColors.Positive,
+                                            color = if (debtor.totalOutstanding > 0.0) TanriseColors.Danger else TanriseColors.CashInGreenDark,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -452,35 +456,35 @@ fun IfcaDebtorDetailDialog(
                                             .weight(1f)
                                             .fillMaxHeight()
                                             .clip(RoundedCornerShape(14.dp))
-                                            .background(Color(0xFFF4F8FC))
-                                            .border(1.dp, Color(0xFFD3E3F0), RoundedCornerShape(14.dp))
+                                            .background(TanriseColors.CashInGreenBg)
+                                            .border(1.dp, TanriseColors.CashInGreenBorder, RoundedCornerShape(14.dp))
                                             .padding(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
-                                            text = "Realisasi Cair (${IfcaDashboardAggregator.formatPercent(debtor.cashCollectionRate)})",
+                                            text = "Cash In (${IfcaDashboardAggregator.formatPercent(debtor.cashCollectionRate)})",
                                             color = TanriseColors.TextSecondary,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Medium
                                         )
                                         Text(
                                             text = IfcaDashboardAggregator.formatRupiah(debtor.totalCashRealized),
-                                            color = TanriseColors.TealPrimary,
+                                            color = TanriseColors.CashInGreenDark,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                         HorizontalDivider(
-                                            color = Color(0xFFD8E6F2),
+                                            color = TanriseColors.CashInGreenBorder,
                                             modifier = Modifier.padding(vertical = 2.dp)
                                         )
                                         Text(
-                                            text = "Sisa Belum Cair",
+                                            text = "Outstanding",
                                             color = TanriseColors.TextMuted,
                                             fontSize = 9.sp
                                         )
                                         Text(
                                             text = IfcaDashboardAggregator.formatRupiah(debtor.totalCashOutstanding),
-                                            color = if (debtor.totalCashOutstanding > 0.0) TanriseColors.Amber else TanriseColors.Positive,
+                                            color = if (debtor.totalCashOutstanding > 0.0) TanriseColors.Amber else TanriseColors.CashInGreenDark,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -512,7 +516,7 @@ fun IfcaDebtorDetailDialog(
                                         }
                                         if (!debtor.startDate.isNullOrBlank() || !debtor.endDate.isNullOrBlank()) {
                                             DialogDetailRow(
-                                                label = "Periode Kontrak",
+                                                label = "Contract Period",
                                                 value = "${IfcaDashboardAggregator.formatDateSlash(debtor.startDate)} — ${IfcaDashboardAggregator.formatDateSlash(debtor.endDate)}"
                                             )
                                         }
@@ -533,14 +537,14 @@ fun IfcaDebtorDetailDialog(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "RINCIAN SELURUH TERMIN",
+                                    text = "INSTALLMENT TERMS BREAKDOWN",
                                     color = TanriseColors.TealDark,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.9.sp
                                 )
                                 Text(
-                                    text = "Ketuk kartu termin untuk melihat rincian alokasi & KPR.",
+                                    text = "Tap a term card to view allocation & mortgage details.",
                                     color = TanriseColors.TextSecondary,
                                     fontSize = 10.sp
                                 )
@@ -553,7 +557,7 @@ fun IfcaDebtorDetailDialog(
                                     .padding(horizontal = 9.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = "${debtor.schedules.size} Termin",
+                                    text = "${debtor.schedules.size} Terms",
                                     color = TanriseColors.TealPrimary,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold
@@ -573,7 +577,7 @@ fun IfcaDebtorDetailDialog(
                                     .padding(16.dp)
                             ) {
                                 Text(
-                                    text = "Tidak ada rincian termin yang dimuat pada halaman ini.",
+                                    text = "No installment schedule details loaded on this page.",
                                     color = TanriseColors.TextMuted,
                                     fontSize = 12.sp
                                 )
@@ -609,7 +613,7 @@ fun IfcaDebtorDetailDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${debtor.schedules.size} Termin • Lot ${debtor.lotNo}",
+                                text = "${debtor.schedules.size} Terms • Lot ${debtor.lotNo}",
                                 color = TanriseColors.TextSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
@@ -624,7 +628,7 @@ fun IfcaDebtorDetailDialog(
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Text(
-                                    text = "Tutup",
+                                    text = "Close",
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
@@ -722,7 +726,7 @@ private fun ScheduleDetailCard(
                                 .padding(horizontal = 7.dp, vertical = 3.dp)
                         ) {
                             Text(
-                                text = schedule.category?.takeIf { it.isNotBlank() } ?: "Lainnya",
+                                text = schedule.category?.takeIf { it.isNotBlank() } ?: "Other",
                                 color = TanriseColors.TealPrimary,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
@@ -796,7 +800,7 @@ private fun ScheduleDetailCard(
                         )
                         Text(
                             text = buildString {
-                                append("Jatuh Tempo: ${IfcaDashboardAggregator.formatDateSlash(schedule.dueDate)}")
+                                append("Due Date: ${IfcaDashboardAggregator.formatDateSlash(schedule.dueDate)}")
                                 if (dueMonthYear.isNotBlank()) {
                                     append(" ($dueMonthYear)")
                                 }
@@ -814,12 +818,12 @@ private fun ScheduleDetailCard(
                             Icon(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = null,
-                                tint = TanriseColors.Positive,
+                                tint = TanriseColors.CashInGreenDark,
                                 modifier = Modifier.size(12.dp)
                             )
                             Text(
-                                text = "Tgl Realisasi: ${IfcaDashboardAggregator.formatDateSlash(schedule.realizationDate)}",
-                                color = TanriseColors.Positive,
+                                text = "Realization Date: ${IfcaDashboardAggregator.formatDateSlash(schedule.realizationDate)}",
+                                color = TanriseColors.CashInGreenDark,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -837,7 +841,7 @@ private fun ScheduleDetailCard(
                                 modifier = Modifier.size(12.dp)
                             )
                             Text(
-                                text = "No. Bukti (Doc): ${schedule.creditDoc}",
+                                text = "Doc No.: ${schedule.creditDoc}",
                                 color = TanriseColors.TextSecondary,
                                 fontSize = 10.sp
                             )
@@ -855,7 +859,7 @@ private fun ScheduleDetailCard(
                                 modifier = Modifier.size(12.dp)
                             )
                             Text(
-                                text = "No. Kwitansi (OR): ${schedule.orNo}",
+                                text = "Receipt No. (OR): ${schedule.orNo}",
                                 color = TanriseColors.TextSecondary,
                                 fontSize = 10.sp
                             )
@@ -874,14 +878,14 @@ private fun ScheduleDetailCard(
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     DialogDetailRow(
-                        label = "Nominal Jadwal",
+                        label = "Scheduled Amount",
                         value = IfcaDashboardAggregator.formatRupiah(schedule.totalAmt),
-                        highlight = true
+                        valueColor = TanriseColors.SalesBlueDark
                     )
                     DialogDetailRow(
-                        label = "Realisasi Piutang",
+                        label = "Receivables Realized",
                         value = if (schedule.allocationAmt <= 0.0 && schedule.totalAmt > 0.0) {
-                            "Belum Bayar (Rp 0)"
+                            "Unpaid (Rp 0)"
                         } else {
                             IfcaDashboardAggregator.formatRupiah(schedule.allocationAmt)
                         },
@@ -892,29 +896,29 @@ private fun ScheduleDetailCard(
                         }
                     )
                     DialogDetailRow(
-                        label = "Sisa Piutang",
+                        label = "Remaining Receivables",
                         value = IfcaDashboardAggregator.formatRupiah(schedule.balAmt),
-                        valueColor = if (schedule.balAmt > 0.0) TanriseColors.Danger else TanriseColors.Positive
+                        valueColor = if (schedule.balAmt > 0.0) TanriseColors.Danger else TanriseColors.CashInGreenDark
                     )
                     HorizontalDivider(color = Color(0xFFDCEAE7), modifier = Modifier.padding(vertical = 2.dp))
                     if (schedule.cashRealizedAmt <= 0.0 && schedule.totalAmt > 0.0) {
                         DialogDetailRow(
-                            label = "Realisasi Cair",
-                            value = "Belum Cair (Rp 0)",
+                            label = "Cash In Realized",
+                            value = "Not Collected (Rp 0)",
                             valueColor = TanriseColors.Danger
                         )
                     } else {
                         DialogDetailRow(
-                            label = "Realisasi Cair (${IfcaDashboardAggregator.formatPercent(cashPct)})",
+                            label = "Cash In Realized (${IfcaDashboardAggregator.formatPercent(cashPct)})",
                             value = IfcaDashboardAggregator.formatRupiah(schedule.cashRealizedAmt),
-                            valueColor = TanriseColors.TealPrimary
+                            valueColor = TanriseColors.CashInGreenDark
                         )
                     }
                     if (schedule.cashBalAmt > 0.0 || schedule.cashBalAmt != schedule.balAmt) {
                         DialogDetailRow(
-                            label = "Sisa Belum Cair",
+                            label = "Outstanding",
                             value = IfcaDashboardAggregator.formatRupiah(schedule.cashBalAmt),
-                            valueColor = if (schedule.cashBalAmt > 0.0) TanriseColors.Amber else TanriseColors.Positive
+                            valueColor = if (schedule.cashBalAmt > 0.0) TanriseColors.Amber else TanriseColors.CashInGreenDark
                         )
                     }
                 }
@@ -931,11 +935,11 @@ private fun ScheduleDetailCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val countParts = buildList {
-                            if (allocations.isNotEmpty()) add("${allocations.size} Alokasi Pembayaran")
-                            if (kprTranches.isNotEmpty()) add("${kprTranches.size} Tahap Pencairan KPR")
+                            if (allocations.isNotEmpty()) add("${allocations.size} Payment Allocations")
+                            if (kprTranches.isNotEmpty()) add("${kprTranches.size} Mortgage Stages")
                         }.joinToString(" • ")
                         Text(
-                            text = if (expanded) "Sembunyikan rincian ($countParts)" else "Lihat rincian ($countParts)",
+                            text = if (expanded) "Hide details ($countParts)" else "View details ($countParts)",
                             color = TanriseColors.TealDark,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
@@ -967,7 +971,7 @@ private fun ScheduleDetailCard(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "RINCIAN ALOKASI CREDIT",
+                                            text = "CREDIT ALLOCATION DETAILS",
                                             color = TanriseColors.TealDark,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.ExtraBold,
@@ -975,13 +979,13 @@ private fun ScheduleDetailCard(
                                         )
                                         Text(
                                             text = IfcaDashboardAggregator.formatRupiah(totalAllocAmt),
-                                            color = TanriseColors.Positive,
+                                            color = TanriseColors.CashInGreenDark,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                     }
                                     Text(
-                                        text = "Invoice Debit: ${schedule.descs?.trim().orEmpty().ifBlank { "-" }}",
+                                        text = "Debit Invoice: ${schedule.descs?.trim().orEmpty().ifBlank { "-" }}",
                                         color = TanriseColors.TextSecondary,
                                         fontSize = 10.sp
                                     )
@@ -1009,34 +1013,34 @@ private fun ScheduleDetailCard(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = alloc.type?.takeIf { it.isNotBlank() } ?: "Alokasi",
+                                                text = alloc.type?.takeIf { it.isNotBlank() } ?: "Allocation",
                                                 color = TanriseColors.TealPrimary,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Text(
                                                 text = IfcaDashboardAggregator.formatRupiah(alloc.allocAmt),
-                                                color = TanriseColors.Positive,
+                                                color = TanriseColors.CashInGreenDark,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.ExtraBold
                                             )
                                         }
                                         HorizontalDivider(color = Color(0xFFEDF2F1))
-                                        DialogDetailRow(label = "Tipe Alokasi", value = alloc.type?.takeIf { it.isNotBlank() } ?: "Alokasi")
-                                        DialogDetailRow(label = "No. Dokumen Kredit", value = creditDocLabel)
-                                        DialogDetailRow(label = "No. Kwitansi (OR)", value = alloc.orNo?.takeIf { it.isNotBlank() } ?: "-")
+                                        DialogDetailRow(label = "Allocation Type", value = alloc.type?.takeIf { it.isNotBlank() } ?: "Allocation")
+                                        DialogDetailRow(label = "Credit Doc No.", value = creditDocLabel)
+                                        DialogDetailRow(label = "Receipt No. (OR)", value = alloc.orNo?.takeIf { it.isNotBlank() } ?: "-")
                                         DialogDetailRow(
-                                            label = "Tgl Alokasi",
+                                            label = "Allocation Date",
                                             value = IfcaDashboardAggregator.formatDateReadable(alloc.creditDate ?: alloc.allocDate)
                                         )
                                         DialogDetailRow(
-                                            label = "Keterangan / Pos",
+                                            label = "Description / Item",
                                             value = alloc.descs?.trim()?.takeIf { it.isNotBlank() } ?: "-"
                                         )
                                         DialogDetailRow(
-                                            label = "Nominal Alokasi",
+                                            label = "Allocation Amount",
                                             value = IfcaDashboardAggregator.formatRupiah(alloc.allocAmt),
-                                            valueColor = TanriseColors.Positive
+                                            valueColor = TanriseColors.CashInGreenDark
                                         )
                                     }
                                 }
@@ -1062,7 +1066,7 @@ private fun ScheduleDetailCard(
                                                 modifier = Modifier.size(13.dp)
                                             )
                                             Text(
-                                                text = "PENCAIRAN BANK KPR (TRANCHES)",
+                                                text = "BANK MORTGAGE DISBURSEMENTS (TRANCHES)",
                                                 color = TanriseColors.InfoBlue,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.ExtraBold,
@@ -1077,7 +1081,7 @@ private fun ScheduleDetailCard(
                                         )
                                     }
                                     Text(
-                                        text = "Total Cair KPR: ${IfcaDashboardAggregator.formatRupiah(totalKprAmt)}",
+                                        text = "Total Mortgage Disbursed: ${IfcaDashboardAggregator.formatRupiah(totalKprAmt)}",
                                         color = TanriseColors.TextSecondary,
                                         fontSize = 10.sp
                                     )
@@ -1102,7 +1106,7 @@ private fun ScheduleDetailCard(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = "Tahap ${tranche.seq} • $bankLabel",
+                                                text = "Stage ${tranche.seq} • $bankLabel",
                                                 color = TanriseColors.InfoBlue,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold
@@ -1115,30 +1119,30 @@ private fun ScheduleDetailCard(
                                             )
                                         }
                                         HorizontalDivider(color = Color(0xFFEBF1F7))
-                                        DialogDetailRow(label = "Tahap", value = "Tahap ${tranche.seq}")
+                                        DialogDetailRow(label = "Stage", value = "Stage ${tranche.seq}")
                                         DialogDetailRow(label = "Bank", value = bankLabel)
                                         DialogDetailRow(
-                                            label = "No. Alokasi / Bukti",
+                                            label = "Allocation / Doc No.",
                                             value = tranche.allocNo?.takeIf { it.isNotBlank() } ?: "-"
                                         )
                                         DialogDetailRow(
-                                            label = "Tgl Pencairan",
+                                            label = "Disbursement Date",
                                             value = IfcaDashboardAggregator.formatDateReadable(tranche.creditDate ?: tranche.allocDate)
                                         )
                                         DialogDetailRow(
-                                            label = "Keterangan",
+                                            label = "Description",
                                             value = tranche.descs?.trim()?.takeIf { it.isNotBlank() } ?: "-"
                                         )
                                         DialogDetailRow(
-                                            label = "Nominal Pencairan",
+                                            label = "Disbursement Amount",
                                             value = IfcaDashboardAggregator.formatRupiah(tranche.allocAmt),
                                             valueColor = TanriseColors.InfoBlue
                                         )
                                         if (tranche.loanBalAmt != null) {
                                             DialogDetailRow(
-                                                label = "Sisa Pinjaman Bank",
+                                                label = "Remaining Bank Loan",
                                                 value = IfcaDashboardAggregator.formatRupiah(tranche.loanBalAmt),
-                                                valueColor = if (tranche.loanBalAmt > 0.0) TanriseColors.Danger else TanriseColors.Positive
+                                                valueColor = if (tranche.loanBalAmt > 0.0) TanriseColors.Danger else TanriseColors.CashInGreenDark
                                             )
                                         }
                                     }
@@ -1164,8 +1168,8 @@ fun IfcaYearPickerDialog(
     onDismiss: () -> Unit
 ) {
     ExecutiveFilterCardDialog(
-        eyebrow = "FILTER PERIODE",
-        title = "Pilih Tahun Jatuh Tempo",
+        eyebrow = "PERIOD FILTER",
+        title = "Select Due Year",
         onDismiss = onDismiss
     ) {
         Column(
@@ -1176,8 +1180,8 @@ fun IfcaYearPickerDialog(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             ExecutiveAllHeroFilterCard(
-                title = "Semua Tahun",
-                subtitle = "Tampilkan seluruh histori transaksi",
+                title = "All Years",
+                subtitle = "Show full transaction history",
                 icon = Icons.Default.AllInclusive,
                 isSelected = selectedYear == null,
                 onClick = {
@@ -1194,8 +1198,8 @@ fun IfcaYearPickerDialog(
                     pair.forEach { yr ->
                         ExecutiveGridOptionCard(
                             title = yr.toString(),
-                            subtitle = "Tahun $yr",
-                            badgeText = if (yr == 2026) "Berjalan" else null,
+                            subtitle = "Year $yr",
+                            badgeText = if (yr == 2026) "Current" else null,
                             icon = Icons.Default.CalendarToday,
                             accentColor = TanriseColors.TealPrimary,
                             isSelected = selectedYear == yr,
@@ -1222,8 +1226,8 @@ fun IfcaMonthPickerDialog(
     onDismiss: () -> Unit
 ) {
     ExecutiveFilterCardDialog(
-        eyebrow = "FILTER PERIODE",
-        title = "Pilih Bulan Jatuh Tempo",
+        eyebrow = "PERIOD FILTER",
+        title = "Select Due Month",
         onDismiss = onDismiss
     ) {
         Column(
@@ -1234,8 +1238,8 @@ fun IfcaMonthPickerDialog(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             ExecutiveAllHeroFilterCard(
-                title = "Semua Bulan (Jan – Des)",
-                subtitle = "Gabungkan seluruh 12 bulan dalam setahun",
+                title = "All Months (Jan – Dec)",
+                subtitle = "Combine all 12 months in the year",
                 icon = Icons.Default.DateRange,
                 isSelected = selectedMonth == null,
                 onClick = {
@@ -1339,8 +1343,8 @@ fun IfcaStatusPickerDialog(
     onDismiss: () -> Unit
 ) {
     ExecutiveFilterCardDialog(
-        eyebrow = "FILTER STATUS",
-        title = "Pilih Status Pembayaran",
+        eyebrow = "STATUS FILTER",
+        title = "Select Payment Status",
         onDismiss = onDismiss
     ) {
         Column(
@@ -1351,8 +1355,8 @@ fun IfcaStatusPickerDialog(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             ExecutiveAllHeroFilterCard(
-                title = "Semua Status",
-                subtitle = "Gabungkan unit Lunas, Cicilan & Belum Bayar",
+                title = "All Statuses",
+                subtitle = "Combine Paid, Installment & Unpaid units",
                 icon = Icons.Default.AllInclusive,
                 isSelected = selectedStatus == null,
                 onClick = {
@@ -1365,9 +1369,9 @@ fun IfcaStatusPickerDialog(
                 val pType = PaymentStatusType.fromRaw(statusOpt.value)
                 val isSelected = selectedStatus == statusOpt.value
                 val (icon, desc) = when (pType) {
-                    PaymentStatusType.LUNAS -> Icons.Default.CheckCircle to "Seluruh tagihan sudah terbayar penuh"
-                    PaymentStatusType.SEBAGIAN -> Icons.Default.Schedule to "Sudah ada pembayaran bertahap / cicilan"
-                    PaymentStatusType.BELUM_BAYAR -> Icons.Default.PendingActions to "Belum ada realisasi pembayaran masuk"
+                    PaymentStatusType.LUNAS -> Icons.Default.CheckCircle to "All invoices are fully paid"
+                    PaymentStatusType.SEBAGIAN -> Icons.Default.Schedule to "Partial or installment payments recorded"
+                    PaymentStatusType.BELUM_BAYAR -> Icons.Default.PendingActions to "No payment realization recorded yet"
                 }
 
                 Surface(
@@ -1476,8 +1480,8 @@ fun IfcaCategoryPickerDialog(
     onDismiss: () -> Unit
 ) {
     ExecutiveFilterCardDialog(
-        eyebrow = "FILTER SKEMA",
-        title = "Pilih Skema / Kategori Termin",
+        eyebrow = "SCHEME FILTER",
+        title = "Select Payment Scheme / Category",
         onDismiss = onDismiss
     ) {
         Column(
@@ -1488,8 +1492,8 @@ fun IfcaCategoryPickerDialog(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             ExecutiveAllHeroFilterCard(
-                title = "Semua Skema Pembayaran",
-                subtitle = "KPR, Installment, DP, Cash & lainnya",
+                title = "All Payment Schemes",
+                subtitle = "Mortgage, Installment, DP, Cash & others",
                 icon = Icons.Default.AllInclusive,
                 isSelected = selectedCategory == null,
                 onClick = {
@@ -1514,7 +1518,7 @@ fun IfcaCategoryPickerDialog(
                         }
                         ExecutiveGridOptionCard(
                             title = cat,
-                            subtitle = "Skema $cat",
+                            subtitle = "$cat Scheme",
                             badgeText = null,
                             icon = icon,
                             accentColor = accent,
@@ -1602,7 +1606,7 @@ private fun ExecutiveFilterCardDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Tutup",
+                                contentDescription = "Close",
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -1720,7 +1724,7 @@ private fun ExecutiveAllHeroFilterCard(
                             .padding(horizontal = 9.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "Aktif",
+                            text = "Active",
                             color = TanriseColors.TealDeepest,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -1935,14 +1939,14 @@ private fun ProjectPickerFullPageContent(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "FILTER PROYEK",
+                                text = "PROJECT FILTER",
                                 color = TanriseColors.TealPrimary,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.9.sp
                             )
                             Text(
-                                text = "Pilih Proyek (${displayableProjects.size})",
+                                text = "Select Project (${displayableProjects.size})",
                                 color = TanriseColors.TextPrimary,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold
@@ -1960,7 +1964,7 @@ private fun ProjectPickerFullPageContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Tutup",
+                                contentDescription = "Close",
                                 tint = TanriseColors.TextPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1973,7 +1977,7 @@ private fun ProjectPickerFullPageContent(
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = {
                             Text(
-                                text = "Cari nama proyek, kode proyek, atau BU...",
+                                text = "Search project name, code, or BU...",
                                 color = TanriseColors.TextMuted,
                                 fontSize = 12.sp
                             )
@@ -1991,7 +1995,7 @@ private fun ProjectPickerFullPageContent(
                                 IconButton(onClick = { query = "" }) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
-                                        contentDescription = "Hapus",
+                                        contentDescription = "Clear",
                                         tint = TanriseColors.TextMuted,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -2061,13 +2065,13 @@ private fun ProjectPickerFullPageContent(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "Proyek tidak ditemukan",
+                                    text = "No projects found",
                                     color = TanriseColors.TextPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Coba kata kunci nama atau kode proyek lain.",
+                                    text = "Try a different project name or code keyword.",
                                     color = TanriseColors.TextMuted,
                                     fontSize = 12.sp
                                 )
@@ -2146,7 +2150,7 @@ private fun AllProjectsHeroCard(
                         modifier = Modifier.size(13.dp)
                     )
                     Text(
-                        text = "$projectCount Proyek Aktif",
+                        text = "$projectCount Active Projects",
                         color = Color.White,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -2174,7 +2178,7 @@ private fun AllProjectsHeroCard(
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = "Aktif",
+                            text = "Active",
                             color = TanriseColors.TealDeepest,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -2190,13 +2194,13 @@ private fun AllProjectsHeroCard(
                 verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Text(
-                    text = "Semua Proyek",
+                    text = "All Projects",
                     color = Color.White,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = "Tampilkan seluruh proyek pada BU aktif",
+                    text = "Show all projects in the active BU",
                     color = Color(0xFFCCFBF1),
                     fontSize = 11.sp
                 )
@@ -2330,7 +2334,7 @@ private fun ProjectPhotoCard(
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = "PROYEK ${project.projectNo.trim()} • BU ${project.entityCd.trim()}",
+                    text = "PROJECT ${project.projectNo.trim()} • BU ${project.entityCd.trim()}",
                     color = Color.White,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -2359,7 +2363,7 @@ private fun ProjectPhotoCard(
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
-                            text = "Aktif",
+                            text = "Active",
                             color = TanriseColors.TealDeepest,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -2458,14 +2462,14 @@ fun IfcaRekapDialog(
                             }
                             Column {
                                 Text(
-                                    text = "RINGKASAN EKSEKUTIF",
+                                    text = "EXECUTIVE SUMMARY",
                                     color = TanriseColors.GoldSoft,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.9.sp
                                 )
                                 Text(
-                                    text = "Rekapitulasi Laporan",
+                                    text = "Report Summary",
                                     color = Color.White,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 17.sp
@@ -2483,7 +2487,7 @@ fun IfcaRekapDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Tutup",
+                                contentDescription = "Close",
                                 tint = Color.White,
                                 modifier = Modifier.size(17.dp)
                             )
@@ -2514,7 +2518,7 @@ fun IfcaRekapDialog(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Card 1: Sumber Data & Filter
+                    // Card 1: Data Source & Filter
                     Card(
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -2528,51 +2532,51 @@ fun IfcaRekapDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "PARAMETER & SINKRONISASI",
+                                text = "PARAMETERS & SYNC",
                                 color = TanriseColors.TealDark,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.8.sp
                             )
                             val sourceLabel = when {
-                                state.isFirestoreFallback -> "Data Lama / Cadangan (Koneksi IFCA Terputus)"
-                                state.errorMessage != null || state.isOfflineData -> "Offline / Tidak Terhubung (Data 0)"
-                                else -> "Live Server IFCA"
+                                state.isFirestoreFallback -> "Cached / Fallback Data (IFCA Disconnected)"
+                                state.errorMessage != null || state.isOfflineData -> "Offline / Disconnected (No Data)"
+                                else -> "Live IFCA Server"
                             }
                             val sourceColor = when {
                                 state.isFirestoreFallback -> TanriseColors.Amber
                                 state.errorMessage != null || state.isOfflineData -> TanriseColors.Danger
-                                else -> TanriseColors.Positive
+                                else -> TanriseColors.CashInGreenDark
                             }
                             DialogDetailRow(
-                                "Sumber Data",
+                                "Data Source",
                                 sourceLabel,
                                 valueColor = sourceColor
                             )
                             if (!state.lastSyncedLocalLabel.isNullOrBlank()) {
                                 DialogDetailRow(
-                                    "Terakhir Ditarik",
+                                    "Last Fetched",
                                     state.lastSyncedLocalLabel
                                 )
                             }
                             DialogDetailRow(
-                                "Periode",
-                                "${monthLabelFull(filter.month)} ${filter.year?.toString() ?: "Semua Tahun"}"
+                                "Period",
+                                "${monthLabelFull(filter.month)} ${filter.year?.toString() ?: "All Years"}"
                             )
-                            DialogDetailRow("Proyek", filter.projectLabel ?: "Semua Proyek")
+                            DialogDetailRow("Project", filter.projectLabel ?: "All Projects")
                             DialogDetailRow(
-                                "Status / Termin",
-                                "${filter.status ?: "Semua Status"} • ${filter.category ?: "Semua Termin"}"
+                                "Status",
+                                filter.status ?: "All Statuses"
                             )
-                            DialogDetailRow("Total Customer / Debitur", "${summary.totalCustomers} debitur")
-                            DialogDetailRow("Total Unit / Jadwal", "${summary.totalUnits} unit • ${summary.totalSchedules} baris jadwal")
+                            DialogDetailRow("Total Customers / Debtors", "${summary.totalCustomers} debtors")
+                            DialogDetailRow("Total Units / Schedules", "${summary.totalUnits} units • ${summary.totalSchedules} schedule rows")
                             if (!summary.lastSyncedLabel.isNullOrBlank()) {
-                                DialogDetailRow("Sync Server", summary.lastSyncedLabel)
+                                DialogDetailRow("Server Sync", summary.lastSyncedLabel)
                             }
                         }
                     }
 
-                    // Card 2: Finansial & Sebaran Status
+                    // Card 2: Financial Summary
                     Card(
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -2586,7 +2590,7 @@ fun IfcaRekapDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "RINGKASAN FINANSIAL",
+                                text = "FINANCIAL SUMMARY",
                                 color = TanriseColors.TealDark,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -2596,13 +2600,13 @@ fun IfcaRekapDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(TanriseColors.SoftMintPanel)
-                                    .border(1.dp, TanriseColors.SoftMintBorder, RoundedCornerShape(14.dp))
+                                    .background(TanriseColors.SalesBlueBg)
+                                    .border(1.dp, TanriseColors.SalesBlueBorder, RoundedCornerShape(14.dp))
                                     .padding(12.dp)
                             ) {
                                 Column {
                                     Text(
-                                        text = "Total Pendapatan Terjadwal",
+                                        text = "Total Scheduled Sales",
                                         color = TanriseColors.TextSecondary,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Medium
@@ -2610,32 +2614,32 @@ fun IfcaRekapDialog(
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = IfcaDashboardAggregator.formatRupiah(summary.totalScheduled),
-                                        color = TanriseColors.TealDark,
+                                        color = TanriseColors.SalesBlueDark,
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                 }
                             }
                             DialogDetailRow(
-                                "Realisasi Piutang (${IfcaDashboardAggregator.formatPercent(summary.collectionRate)})",
+                                "Receivables Realized (${IfcaDashboardAggregator.formatPercent(summary.collectionRate)})",
                                 IfcaDashboardAggregator.formatRupiah(summary.totalRealized),
                                 valueColor = TanriseColors.Positive
                             )
                             DialogDetailRow(
-                                "Realisasi Kas Cair (${IfcaDashboardAggregator.formatPercent(summary.cashCollectionRate)})",
+                                "Cash In (${IfcaDashboardAggregator.formatPercent(summary.cashCollectionRate)})",
                                 IfcaDashboardAggregator.formatRupiah(summary.totalCashRealized),
-                                valueColor = TanriseColors.TealPrimary
+                                valueColor = TanriseColors.CashInGreenDark
                             )
                             HorizontalDivider(color = TanriseColors.Border, modifier = Modifier.padding(vertical = 2.dp))
                             DialogDetailRow(
-                                "Sisa Piutang",
+                                "Remaining Receivables",
                                 IfcaDashboardAggregator.formatRupiah(summary.totalOutstanding),
-                                valueColor = if (summary.totalOutstanding > 0.0) TanriseColors.Danger else TanriseColors.Positive
+                                valueColor = if (summary.totalOutstanding > 0.0) TanriseColors.Danger else TanriseColors.CashInGreenDark
                             )
                             DialogDetailRow(
-                                "Sisa Belum Cair",
+                                "Outstanding",
                                 IfcaDashboardAggregator.formatRupiah(summary.totalCashOutstanding),
-                                valueColor = if (summary.totalCashOutstanding > 0.0) TanriseColors.Amber else TanriseColors.Positive
+                                valueColor = if (summary.totalCashOutstanding > 0.0) TanriseColors.Amber else TanriseColors.CashInGreenDark
                             )
 
                             if (state.statusMetrics.isNotEmpty()) {
@@ -2643,7 +2647,7 @@ fun IfcaRekapDialog(
                                 val statusSummaryLine = state.statusMetrics.joinToString(" • ") {
                                     "${it.type.label}: ${it.unitCount}"
                                 }
-                                DialogDetailRow("Sebaran Status Unit", statusSummaryLine)
+                                DialogDetailRow("Unit Status Breakdown", statusSummaryLine)
                             }
                         }
                     }
@@ -2665,7 +2669,7 @@ fun IfcaRekapDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${summary.totalUnits} Unit • ${summary.totalSchedules} Jadwal",
+                                text = "${summary.totalUnits} Units • ${summary.totalSchedules} Terms",
                                 color = TanriseColors.TextSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium
@@ -2675,7 +2679,7 @@ fun IfcaRekapDialog(
                                 colors = ButtonDefaults.buttonColors(containerColor = TanriseColors.TealDark),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text("Tutup", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("Close", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                     }

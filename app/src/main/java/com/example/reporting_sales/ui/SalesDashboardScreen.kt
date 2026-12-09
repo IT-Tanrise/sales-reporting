@@ -247,7 +247,7 @@ fun SalesDashboardScreen(
                                     modifier = Modifier.size(30.dp)
                                 )
                                 Text(
-                                    text = "Memuat ringkasan ${state.filterState.entityLabel ?: "Semua BU / PT"}...",
+                                    text = "Loading summary for ${state.filterState.entityLabel ?: "All BUs / Entities"}...",
                                     color = TanriseColors.TextPrimary,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -450,14 +450,14 @@ fun SalesDashboardScreen(
                             ) {
                                 Column {
                                     Text(
-                                        text = "KONFIRMASI SESI",
+                                        text = "SESSION CONFIRMATION",
                                         color = TanriseColors.GoldSoft,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = 0.8.sp
                                     )
                                     Text(
-                                        text = "Keluar dari Akun",
+                                        text = "Sign Out",
                                         color = Color.White,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 17.sp
@@ -474,7 +474,7 @@ fun SalesDashboardScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
-                                        contentDescription = "Tutup",
+                                        contentDescription = "Close",
                                         tint = Color.White,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -510,7 +510,7 @@ fun SalesDashboardScreen(
                             ) {
                                 val accountLabel = if (userEmail.isNotBlank()) " ($userEmail)" else ""
                                 Text(
-                                    text = "Apakah Anda yakin ingin keluar dari sesi akun$accountLabel?",
+                                    text = "Are you sure you want to sign out of your account$accountLabel?",
                                     color = TanriseColors.TextSecondary,
                                     fontSize = 13.sp,
                                     lineHeight = 19.sp,
@@ -535,7 +535,7 @@ fun SalesDashboardScreen(
                                 ) {
                                     TextButton(onClick = { showLogoutDialog = false }) {
                                         Text(
-                                            text = "Batal",
+                                            text = "Cancel",
                                             color = TanriseColors.TextSecondary,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -550,7 +550,7 @@ fun SalesDashboardScreen(
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
                                         Text(
-                                            text = "Keluar",
+                                            text = "Sign Out",
                                             color = Color.White,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -614,9 +614,9 @@ private fun OfflineCacheBannerCard(
                         )
                         Text(
                             text = if (isFirestoreFallback) {
-                                "Koneksi IFCA Terputus"
+                                "IFCA Connection Lost"
                             } else {
-                                "Bukan Data Live"
+                                "Not Live Data"
                             },
                             color = TanriseColors.Amber,
                             fontWeight = FontWeight.Bold,
@@ -670,7 +670,7 @@ private fun OfflineCacheBannerCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (isRefreshing) "Menyambungkan..." else "Coba Sinkronisasi",
+                            text = if (isRefreshing) "Reconnecting..." else "Retry Sync",
                             color = Color.White,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
@@ -721,7 +721,7 @@ private fun ErrorBannerCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Koneksi Terputus / Offline",
+                        text = "Connection Lost / Offline",
                         color = TanriseColors.Danger,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp
@@ -742,7 +742,7 @@ private fun ErrorBannerCard(
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Text(
-                            "Coba Lagi",
+                            "Retry",
                             color = Color.White,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold

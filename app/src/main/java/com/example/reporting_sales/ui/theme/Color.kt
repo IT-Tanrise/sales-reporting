@@ -40,4 +40,18 @@ object TanriseColors {
     val DangerBg = Color(0xFFFFE4E6)
     val Amber = Color(0xFFD97706)
     val AmberBg = Color(0xFFFEF3C7)
+
+    // Sales (Soft Blue) & Cash In (Soft Green) semantic tokens
+    val SalesBlue = Color(0xFF5B9BF8)
+    val SalesBlueSoft = Color(0xFF7CB2FC)
+    val SalesBlueDark = Color(0xFF1D4ED8)
+    val SalesBlueDeep = Color(0xFF1E3A8A)
+    val SalesBlueBg = Color(0xFFEFF6FF)
+    val SalesBlueBorder = Color(0xFFBFDBFE)
+
+    val CashInGreen = Color(0xFF3CC982)
+    val CashInGreenSoft = Color(0xFF5AD797)
+    val CashInGreenDark = Color(0xFF047857)
+    val CashInGreenBg = Color(0xFFECFDF5)
+    val CashInGreenBorder = Color(0xFFA7F3D0)
 }

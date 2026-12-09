@@ -111,7 +111,7 @@ class IfcaFirestoreSnapshotDataSource(
             )
         }
 
-        throw IllegalStateException("Snapshot Firestore belum tersedia untuk filter yang dipilih.")
+        throw IllegalStateException("Firestore backup snapshot is not available for the selected filter.")
     }
 
     internal fun parseFiltersSnapshot(
@@ -166,7 +166,7 @@ class IfcaFirestoreSnapshotDataSource(
 
     private fun ensureAuthenticated() {
         if (authProvider().currentUser == null) {
-            throw IllegalStateException("Sesi Firebase Auth belum aktif untuk membaca backup Firestore.")
+            throw IllegalStateException("Firebase Auth session is not active to read Firestore backup.")
         }
     }
 

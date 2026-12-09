@@ -458,14 +458,14 @@ private fun EntityPickerFullPageContent(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "PILIH BUSINESS UNIT",
+                                text = "SELECT BUSINESS UNIT",
                                 color = TanriseColors.TealPrimary,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.9.sp
                             )
                             Text(
-                                text = "Daftar BU / PT (${entities.size})",
+                                text = "Business Units (${entities.size})",
                                 color = TanriseColors.TextPrimary,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold
@@ -483,7 +483,7 @@ private fun EntityPickerFullPageContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Tutup",
+                                contentDescription = "Close",
                                 tint = TanriseColors.TextPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -496,7 +496,7 @@ private fun EntityPickerFullPageContent(
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = {
                             Text(
-                                text = "Cari nama PT, proyek, atau kode BU...",
+                                text = "Search company, project, or BU code...",
                                 color = TanriseColors.TextMuted,
                                 fontSize = 12.sp
                             )
@@ -514,7 +514,7 @@ private fun EntityPickerFullPageContent(
                                 IconButton(onClick = { query = "" }) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
-                                        contentDescription = "Hapus",
+                                        contentDescription = "Clear",
                                         tint = TanriseColors.TextMuted,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -589,13 +589,13 @@ private fun EntityPickerFullPageContent(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "BU / PT tidak ditemukan",
+                                    text = "Business unit not found",
                                     color = TanriseColors.TextPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Coba kata kunci nama PT atau nama proyek lain.",
+                                    text = "Try another company or project keyword.",
                                     color = TanriseColors.TextMuted,
                                     fontSize = 12.sp
                                 )
@@ -675,7 +675,7 @@ private fun AllBuConsolidationCard(
                         modifier = Modifier.size(13.dp)
                     )
                     Text(
-                        text = "$entityCount BU • $projectCount Proyek",
+                        text = "$entityCount BUs • $projectCount Projects",
                         color = Color.White,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -703,7 +703,7 @@ private fun AllBuConsolidationCard(
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = "Aktif",
+                            text = "Active",
                             color = TanriseColors.TealDeepest,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -727,13 +727,13 @@ private fun AllBuConsolidationCard(
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
-                        text = "Semua BU / PT",
+                        text = "All BUs / Entities",
                         color = Color.White,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = "Tampilkan konsolidasi seluruh entitas",
+                        text = "Show consolidation across all entities",
                         color = Color(0xFFCCFBF1),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
@@ -880,8 +880,9 @@ private fun BuPhotoCard(
                     .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(10.dp))
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
+                val projWord = if (projects.size == 1) "Project" else "Projects"
                 Text(
-                    text = if (projects.isNotEmpty()) "BU ${entity.entityCd.trim()} • ${projects.size} Proyek"
+                    text = if (projects.isNotEmpty()) "BU ${entity.entityCd.trim()} • ${projects.size} $projWord"
                     else "BU ${entity.entityCd.trim()}",
                     color = Color.White,
                     fontSize = 10.sp,
@@ -911,7 +912,7 @@ private fun BuPhotoCard(
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
-                            text = "Aktif",
+                            text = "Active",
                             color = TanriseColors.TealDeepest,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold

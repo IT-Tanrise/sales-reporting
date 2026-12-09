@@ -32,27 +32,28 @@ object IfcaDashboardAggregator {
         "DP" to TanriseColors.TealAccent,
         "Booking Fee" to TanriseColors.Amber,
         "Pelunasan" to TanriseColors.Positive,
-        "Lainnya" to Color(0xFF64748B)
+        "Lainnya" to Color(0xFF64748B),
+        "Other" to Color(0xFF64748B)
     )
 
     private val nonSalesProjectRegex = Regex("\\bjoint?\\s*cost\\b", RegexOption.IGNORE_CASE)
 
     private val monthLabels = listOf(
         1 to "Jan", 2 to "Feb", 3 to "Mar", 4 to "Apr",
-        5 to "Mei", 6 to "Jun", 7 to "Jul", 8 to "Agu",
-        9 to "Sep", 10 to "Okt", 11 to "Nov", 12 to "Des"
+        5 to "May", 6 to "Jun", 7 to "Jul", 8 to "Aug",
+        9 to "Sep", 10 to "Oct", 11 to "Nov", 12 to "Dec"
     )
 
     private val monthShortNames = mapOf(
         1 to "Jan", 2 to "Feb", 3 to "Mar", 4 to "Apr",
-        5 to "Mei", 6 to "Jun", 7 to "Jul", 8 to "Agu",
-        9 to "Sep", 10 to "Okt", 11 to "Nov", 12 to "Des"
+        5 to "May", 6 to "Jun", 7 to "Jul", 8 to "Aug",
+        9 to "Sep", 10 to "Oct", 11 to "Nov", 12 to "Dec"
     )
 
     private val monthFullNames = mapOf(
-        1 to "Januari", 2 to "Februari", 3 to "Maret", 4 to "April",
-        5 to "Mei", 6 to "Juni", 7 to "Juli", 8 to "Agustus",
-        9 to "September", 10 to "Oktober", 11 to "November", 12 to "Desember"
+        1 to "January", 2 to "February", 3 to "March", 4 to "April",
+        5 to "May", 6 to "June", 7 to "July", 8 to "August",
+        9 to "September", 10 to "October", 11 to "November", 12 to "December"
     )
 
     fun isDisplayableProject(projectName: String): Boolean {
@@ -174,13 +175,13 @@ object IfcaDashboardAggregator {
                 (filter.projectNo.isNullOrBlank() || pb.projectNo.trim().equals(filter.projectNo.trim(), ignoreCase = true))
         }
         val projectStockMap = matchingHeaderProjects
-            .filter { it.totalStock != null }
+            .filter { it.effectiveStock != null }
             .associateBy { "${it.entityCd.trim()}|${it.projectNo.trim()}" }
         val resolvedTotalStock = when {
-            filter.entityCd.isNullOrBlank() && filter.projectNo.isNullOrBlank() && header.summary.totalStock != null ->
-                header.summary.totalStock
-            matchingHeaderProjects.any { it.totalStock != null } ->
-                matchingHeaderProjects.sumOf { it.totalStock ?: 0 }
+            filter.entityCd.isNullOrBlank() && filter.projectNo.isNullOrBlank() && header.summary.effectiveTotalStock != null ->
+                header.summary.effectiveTotalStock
+            matchingHeaderProjects.any { it.effectiveStock != null } ->
+                matchingHeaderProjects.sumOf { it.effectiveStock ?: 0 }
             else -> null
         }
 
@@ -195,6 +196,7 @@ object IfcaDashboardAggregator {
             totalCustomers = distinctCustomers,
             totalUnits = filteredDebtors.size,
             totalStock = resolvedTotalStock,
+            totalAvailableStock = resolvedTotalStock,
             totalSchedules = totalSchedulesCount,
             lastSyncedAt = header.summary.lastSyncedAt ?: header.meta.lastSyncedAt,
             lastSyncedLabel = header.summary.lastSyncedLabel ?: header.meta.lastSyncedLabel
@@ -219,14 +221,15 @@ object IfcaDashboardAggregator {
                 val out = group.sumOf { it.totalOutstanding }
                 val cashReal = group.sumOf { it.totalCashRealized }
                 val cashOut = group.sumOf { it.totalCashOutstanding }
-                val stock = projectStockMap["${sample.entityCd.trim()}|${sample.projectNo.trim()}"]?.totalStock
+                val stock = projectStockMap["${sample.entityCd.trim()}|${sample.projectNo.trim()}"]?.effectiveStock
                 ProjectBreakdownDto(
                     projectNo = sample.projectNo,
-                    projectName = sample.projectName.trim().ifBlank { "Proyek Lainnya" },
+                    projectName = sample.projectName.trim().ifBlank { "Other Project" },
                     entityCd = sample.entityCd,
                     entityName = sample.entityName,
                     unitCount = group.size,
                     totalStock = stock,
+                    availableStock = stock,
                     totalScheduled = sched,
                     totalRealized = real,
                     totalOutstanding = out,
@@ -289,7 +292,7 @@ object IfcaDashboardAggregator {
                 val share = ((item.totalScheduled / totalAll) * 100.0).toFloat()
                 ProjectAnalyticsItem(
                     projectNo = item.projectNo,
-                    projectName = item.projectName.trim().ifBlank { "Proyek Lainnya" },
+                    projectName = item.projectName.trim().ifBlank { "Other Project" },
                     unitCount = item.unitCount,
                     termCount = 0,
                     scheduled = item.totalScheduled,
@@ -303,7 +306,7 @@ object IfcaDashboardAggregator {
                     cashRealized = item.totalCashRealized,
                     cashOutstanding = (item.totalScheduled - item.totalCashRealized).coerceAtLeast(0.0),
                     cashCollectionRate = (item.cashCollectionRate * 10.0).roundToLong() / 10.0,
-                    stockCount = item.totalStock
+                    stockCount = item.effectiveStock
                 )
             }
     }
@@ -326,9 +329,20 @@ object IfcaDashboardAggregator {
         }
     }
 
-    fun buildProjectAnalytics(debtors: List<SalesDebtorDto>): List<ProjectAnalyticsItem> {
+    fun buildProjectAnalytics(
+        debtors: List<SalesDebtorDto>,
+        serverProjectBreakdown: List<ProjectBreakdownDto> = emptyList()
+    ): List<ProjectAnalyticsItem> {
         if (debtors.isEmpty()) return emptyList()
         val totalAll = debtors.sumOf { it.totalScheduled }.coerceAtLeast(1.0)
+        val stockByEntityProject = serverProjectBreakdown
+            .filter { it.effectiveStock != null }
+            .associate {
+                "${it.entityCd.trim().uppercase(Locale.US)}|${it.projectNo.trim().uppercase(Locale.US)}" to it.effectiveStock
+            }
+        val stockByProjectNo = serverProjectBreakdown
+            .filter { it.effectiveStock != null && it.projectNo.isNotBlank() }
+            .associate { it.projectNo.trim().uppercase(Locale.US) to it.effectiveStock }
 
         return debtors
             .groupBy { it.projectNo.ifBlank { it.projectName } }
@@ -344,9 +358,12 @@ object IfcaDashboardAggregator {
                 val rate = if (sched > 0.0) (real / sched) * 100.0 else 0.0
                 val cashRate = if (sched > 0.0) (cashReal / sched) * 100.0 else 0.0
                 val share = ((sched / totalAll) * 100.0).toFloat()
+                val entityKey = "${sample.entityCd.trim().uppercase(Locale.US)}|${sample.projectNo.trim().uppercase(Locale.US)}"
+                val stockCount = stockByEntityProject[entityKey]
+                    ?: stockByProjectNo[sample.projectNo.trim().uppercase(Locale.US)]
                 ProjectAnalyticsItem(
                     projectNo = sample.projectNo,
-                    projectName = sample.projectName.trim().ifBlank { "Proyek Lainnya" },
+                    projectName = sample.projectName.trim().ifBlank { "Other Project" },
                     unitCount = group.size,
                     termCount = terms,
                     scheduled = sched,
@@ -359,7 +376,8 @@ object IfcaDashboardAggregator {
                     entityName = sample.entityName?.replace("\r", "")?.replace("\n", " ")?.trim().orEmpty(),
                     cashRealized = cashReal,
                     cashOutstanding = cashOut,
-                    cashCollectionRate = (cashRate * 10.0).roundToLong() / 10.0
+                    cashCollectionRate = (cashRate * 10.0).roundToLong() / 10.0,
+                    stockCount = stockCount
                 )
             }
             .sortedByDescending { it.scheduled }
@@ -373,7 +391,7 @@ object IfcaDashboardAggregator {
         if (allSchedules.isEmpty()) return emptyList()
 
         return allSchedules
-            .groupBy { it.category?.trim().orEmpty().ifBlank { "Lainnya" } }
+            .groupBy { it.category?.trim().orEmpty().ifBlank { "Other" } }
             .map { (cat, list) ->
                 val sched = list.sumOf { it.totalAmt }
                 val real = list.sumOf { it.allocationAmt }
@@ -435,7 +453,7 @@ object IfcaDashboardAggregator {
     }
 
     fun formatPercent(value: Double): String {
-        return String.format(Locale.forLanguageTag("id-ID"), "%.1f%%", value)
+        return String.format(Locale.US, "%.1f%%", value)
     }
 
     fun formatDateSlash(dateStr: String?): String {
