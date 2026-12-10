@@ -129,14 +129,14 @@ internal fun buildBuHierarchyGroups(state: IfcaDashboardUiState): List<BuHierarc
                 }
                 .ifBlank { if (resolvedEntityCd == "OTHER") "Other Business Unit" else "BU $resolvedEntityCd" }
 
-            val cashReal = if (proj.cashRealized > 0.0 || projDebtors.isEmpty()) {
-                proj.cashRealized
+            val cashReal = if (proj.realized > 0.0 || projDebtors.isEmpty()) {
+                proj.realized
             } else {
-                projDebtors.sumOf { it.totalCashRealized }
+                projDebtors.sumOf { it.totalRealized }
             }
             val cashOut = (proj.scheduled - cashReal).coerceAtLeast(0.0)
             val cashRate = when {
-                proj.cashCollectionRate > 0.0 -> proj.cashCollectionRate
+                proj.collectionRate > 0.0 -> proj.collectionRate
                 proj.scheduled > 0.0 && cashReal > 0.0 -> (cashReal / proj.scheduled) * 100.0
                 else -> 0.0
             }
@@ -159,8 +159,7 @@ internal fun buildBuHierarchyGroups(state: IfcaDashboardUiState): List<BuHierarc
                 val sched = list.sumOf { it.totalScheduled }
                 val real = list.sumOf { it.totalRealized }
                 val out = list.sumOf { it.totalOutstanding }
-                val cashReal = list.sumOf { it.totalCashRealized }
-                val cashOut = (sched - cashReal).coerceAtLeast(0.0)
+                val cashOut = (sched - real).coerceAtLeast(0.0)
                 val cd = list.firstOrNull()?.entityCd?.trim().orEmpty().ifBlank { "OTHER" }
                 val entName = list.firstOrNull()?.entityName?.trim().orEmpty()
                     .ifBlank { entityNameByCd[cd] ?: "BU $cd" }
@@ -178,9 +177,9 @@ internal fun buildBuHierarchyGroups(state: IfcaDashboardUiState): List<BuHierarc
                     color = SectionProjectColors[idx % SectionProjectColors.size],
                     entityCd = cd,
                     entityName = entName,
-                    cashRealized = cashReal,
+                    cashRealized = real,
                     cashOutstanding = cashOut,
-                    cashCollectionRate = if (sched > 0.0) (cashReal / sched) * 100.0 else 0.0
+                    cashCollectionRate = if (sched > 0.0) (real / sched) * 100.0 else 0.0
                 )
             }
     } else {
@@ -215,7 +214,7 @@ internal fun ReportSummaryCards(
     summary: SalesReportSummary
 ) {
     val salesAmount = summary.totalScheduled
-    val cashInAmount = summary.totalCashRealized
+    val cashInAmount = summary.totalRealized
     val outstandingAmount = (salesAmount - cashInAmount).coerceAtLeast(0.0)
     val cashInRate = if (salesAmount > 0.0) (cashInAmount / salesAmount) * 100.0 else 0.0
     val cashInRatio = if (salesAmount > 0.0) (cashInAmount / salesAmount).toFloat().coerceIn(0f, 1f) else 0f
@@ -537,13 +536,12 @@ internal fun SalesVsCashInBarChartCard(
         Spacer(modifier = Modifier.height(10.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Box(
                     modifier = Modifier
@@ -560,7 +558,7 @@ internal fun SalesVsCashInBarChartCard(
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Box(
                     modifier = Modifier
@@ -579,7 +577,12 @@ internal fun SalesVsCashInBarChartCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        if (monthlyTrend.isEmpty() || monthlyTrend.all { it.scheduledMillions <= 0.0 && it.cashRealizedMillions <= 0.0 }) {
+        if (
+            monthlyTrend.isEmpty() ||
+            monthlyTrend.all {
+                it.scheduledMillions <= 0.0 && it.realizedMillions <= 0.0
+            }
+        ) {
             Text(
                 text = "No monthly data for the active filter.",
                 color = TanriseColors.TextMuted,
@@ -594,7 +597,7 @@ internal fun SalesVsCashInBarChartCard(
         // Y-axis increments per 2B (2,000 millions)
         val stepMillions = 2_000.0
         val maxDataMillions = remember(monthlyTrend) {
-            monthlyTrend.maxOfOrNull { maxOf(it.scheduledMillions, it.cashRealizedMillions) } ?: 0.0
+            monthlyTrend.maxOfOrNull { maxOf(it.scheduledMillions, it.realizedMillions) } ?: 0.0
         }
         val totalSteps = remember(maxDataMillions) {
             ceil(maxOf(maxDataMillions, stepMillions) / stepMillions).toInt().coerceAtLeast(1)
@@ -694,11 +697,12 @@ internal fun SalesVsCashInBarChartCard(
                         val groupW = barW * 2f + gap
                         val groupStart = slotLeft + (slotW - groupW) / 2f
 
+                        val cashInMillions = pt.realizedMillions
                         val salesRatio = (pt.scheduledMillions / yAxisMax).toFloat().coerceIn(0f, 1f) * progress.value
-                        val cashRatio = (pt.cashRealizedMillions / yAxisMax).toFloat().coerceIn(0f, 1f) * progress.value
+                        val cashRatio = (cashInMillions / yAxisMax).toFloat().coerceIn(0f, 1f) * progress.value
 
                         val salesH = if (pt.scheduledMillions > 0.0) (chartH * salesRatio).coerceAtLeast(3.dp.toPx()) else 0f
-                        val cashH = if (pt.cashRealizedMillions > 0.0) (chartH * cashRatio).coerceAtLeast(3.dp.toPx()) else 0f
+                        val cashH = if (cashInMillions > 0.0) (chartH * cashRatio).coerceAtLeast(3.dp.toPx()) else 0f
 
                         if (salesH > 0f) {
                             drawRoundRect(
@@ -752,10 +756,15 @@ internal fun SalesVsCashInBarChartCard(
             ) {
                 if (tappedPt != null) {
                     val salesRp = tappedPt.scheduledMillions * 1_000_000.0
-                    val cashRp = tappedPt.cashRealizedMillions * 1_000_000.0
-                    val diffRp = (salesRp - cashRp).coerceAtLeast(0.0)
-                    val paidRatio = if (salesRp > 0.0) (cashRp / salesRp).toFloat().coerceIn(0f, 1f) else 0f
-                    val paidPct = if (salesRp > 0.0) (cashRp / salesRp) * 100.0 else 0.0
+                    val cashInRp = tappedPt.realizedMillions * 1_000_000.0
+                    val diffRp = (salesRp - cashInRp).coerceAtLeast(0.0)
+                    val excessRp = (cashInRp - salesRp).coerceAtLeast(0.0)
+                    val paidRatio = when {
+                        salesRp > 0.0 -> (cashInRp / salesRp).toFloat().coerceIn(0f, 1f)
+                        cashInRp > 0.0 -> 1f
+                        else -> 0f
+                    }
+                    val paidPct = if (salesRp > 0.0) (cashInRp / salesRp) * 100.0 else 0.0
 
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -792,7 +801,11 @@ internal fun SalesVsCashInBarChartCard(
                                             .padding(horizontal = 8.dp, vertical = 4.dp)
                                     ) {
                                         Text(
-                                            text = "${IfcaDashboardAggregator.formatPercent(paidPct)} collected",
+                                            text = when {
+                                                salesRp > 0.0 -> "${IfcaDashboardAggregator.formatPercent(paidPct)} collected"
+                                                cashInRp > 0.0 -> "Cash In"
+                                                else -> "0.0% collected"
+                                            },
                                             color = Color.White,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold
@@ -825,9 +838,16 @@ internal fun SalesVsCashInBarChartCard(
                             )
 
                             val gapCaption = when {
-                                salesRp <= 0.0 -> "No sales recorded this month"
-                                diffRp <= 0.0 -> "100% collected of ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)} Sales"
-                                else -> "Outstanding ${IfcaDashboardAggregator.formatRupiah(diffRp, concise = true)} of ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)} Sales"
+                                salesRp <= 0.0 && cashInRp > 0.0 ->
+                                    "Cash In ${IfcaDashboardAggregator.formatRupiah(cashInRp, concise = true)} from prior-month schedules"
+                                salesRp <= 0.0 ->
+                                    "No sales recorded this month"
+                                excessRp > 0.5 ->
+                                    "Cash In exceeded monthly sales by +${IfcaDashboardAggregator.formatRupiah(excessRp, concise = true)} (${IfcaDashboardAggregator.formatPercent(paidPct)})"
+                                diffRp <= 0.0 ->
+                                    "100% collected of ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)} Sales"
+                                else ->
+                                    "Outstanding ${IfcaDashboardAggregator.formatRupiah(diffRp, concise = true)} of ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)} Sales"
                             }
                             Text(
                                 text = gapCaption,
@@ -848,23 +868,47 @@ internal fun SalesVsCashInBarChartCard(
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
+                                    Text(
+                                        text = IfcaDashboardAggregator.formatRupiah(salesRp, concise = false),
+                                        color = TanriseColors.TextMuted,
+                                        fontSize = 9.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(text = "Cash In", color = TanriseColors.TextMuted, fontSize = 10.sp)
                                     Text(
-                                        text = IfcaDashboardAggregator.formatRupiah(cashRp, concise = true),
+                                        text = IfcaDashboardAggregator.formatRupiah(cashInRp, concise = true),
                                         color = TanriseColors.CashInGreenDark,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
+                                    Text(
+                                        text = IfcaDashboardAggregator.formatRupiah(cashInRp, concise = false),
+                                        color = TanriseColors.TextMuted,
+                                        fontSize = 9.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.End
+                                ) {
                                     Text(text = "Outstanding", color = TanriseColors.TextMuted, fontSize = 10.sp)
                                     Text(
                                         text = IfcaDashboardAggregator.formatRupiah(diffRp, concise = true),
                                         color = if (diffRp > 0.0) TanriseColors.Danger else TanriseColors.CashInGreenDark,
                                         fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text(
+                                        text = IfcaDashboardAggregator.formatRupiah(diffRp, concise = false),
+                                        color = TanriseColors.TextMuted,
+                                        fontSize = 9.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -898,10 +942,15 @@ internal fun SalesVsCashInBarChartCard(
                     ) {
                         monthlyTrend.forEachIndexed { idx, pt ->
                             val salesRp = pt.scheduledMillions * 1_000_000.0
-                            val cashRp = pt.cashRealizedMillions * 1_000_000.0
-                            val diffRp = (salesRp - cashRp).coerceAtLeast(0.0)
-                            val ratio = if (salesRp > 0.0) (cashRp / salesRp).toFloat().coerceIn(0f, 1f) else 0f
-                            val pct = if (salesRp > 0.0) (cashRp / salesRp) * 100.0 else 0.0
+                            val cashInRp = pt.realizedMillions * 1_000_000.0
+                            val diffRp = (salesRp - cashInRp).coerceAtLeast(0.0)
+                            val excessRp = (cashInRp - salesRp).coerceAtLeast(0.0)
+                            val ratio = when {
+                                salesRp > 0.0 -> (cashInRp / salesRp).toFloat().coerceIn(0f, 1f)
+                                cashInRp > 0.0 -> 1f
+                                else -> 0f
+                            }
+                            val pct = if (salesRp > 0.0) (cashInRp / salesRp) * 100.0 else 0.0
 
                             Column(
                                 modifier = Modifier
@@ -922,21 +971,16 @@ internal fun SalesVsCashInBarChartCard(
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Column(horizontalAlignment = Alignment.End) {
                                         Text(
-                                            text = "Cash In ${IfcaDashboardAggregator.formatRupiah(cashRp, concise = true)}",
-                                            color = TanriseColors.CashInGreenDark,
+                                            text = "Sales ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = false)}",
+                                            color = TanriseColors.SalesBlueDark,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = "/",
-                                            color = TanriseColors.TextMuted,
-                                            fontSize = 10.sp
-                                        )
-                                        Text(
-                                            text = "Sales ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)}",
-                                            color = TanriseColors.SalesBlueDark,
+                                            text = "Cash In ${IfcaDashboardAggregator.formatRupiah(cashInRp, concise = false)}",
+                                            color = TanriseColors.CashInGreenDark,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -950,9 +994,16 @@ internal fun SalesVsCashInBarChartCard(
                                         .height(6.dp)
                                 )
                                 val rowNote = when {
-                                    salesRp <= 0.0 -> "No sales"
-                                    diffRp > 0.0 -> "Outstanding ${IfcaDashboardAggregator.formatRupiah(diffRp, concise = true)} of ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)} (${IfcaDashboardAggregator.formatPercent(pct)})"
-                                    else -> "100% collected of ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)}"
+                                    salesRp <= 0.0 && cashInRp > 0.0 ->
+                                        "Cash In ${IfcaDashboardAggregator.formatRupiah(cashInRp, concise = true)} from prior-month schedules"
+                                    salesRp <= 0.0 ->
+                                        "No sales"
+                                    excessRp > 0.5 ->
+                                        "Exceeded monthly sales by +${IfcaDashboardAggregator.formatRupiah(excessRp, concise = true)} (${IfcaDashboardAggregator.formatPercent(pct)})"
+                                    diffRp > 0.0 ->
+                                        "Outstanding ${IfcaDashboardAggregator.formatRupiah(diffRp, concise = true)} of ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)} (${IfcaDashboardAggregator.formatPercent(pct)})"
+                                    else ->
+                                        "100% collected of ${IfcaDashboardAggregator.formatRupiah(salesRp, concise = true)}"
                                 }
                                 Text(
                                     text = rowNote,

@@ -628,10 +628,10 @@ class IfcaDashboardAggregatorTest {
         )
 
         assertEquals(1_500_000_000.0, detail.sales, 0.01)
-        assertEquals(700_000_000.0, detail.cashIn, 0.01)
-        assertEquals(800_000_000.0, detail.belumTerbayar, 0.01)
+        assertEquals(1_000_000_000.0, detail.cashIn, 0.01)
+        assertEquals(500_000_000.0, detail.belumTerbayar, 0.01)
         assertEquals(500_000_000.0, detail.belumBayarTagihan, 0.01)
-        assertEquals(300_000_000.0, detail.menungguCair, 0.01)
+        assertEquals(0.0, detail.menungguCair, 0.01)
 
         assertEquals(3, detail.totalTerms)
         assertEquals(2, detail.paidTermsCount)
@@ -709,5 +709,432 @@ class IfcaDashboardAggregatorTest {
             serverProjectBreakdown = parsed.projectBreakdown
         )
         assertEquals(37, analytics.single().stockCount)
+    }
+
+    @Test
+    fun parsesScheduledAndPendingKprTranchesFromServerPayload() {
+        val rawJson = """
+            {
+              "status": "success",
+              "summary": {
+                "total_scheduled": 1000000000.0,
+                "total_realized": 1000000000.0,
+                "total_outstanding": 0.0,
+                "total_cash_realized": 400000000.0,
+                "total_cash_outstanding": 600000000.0
+              },
+              "data": [
+                {
+                  "entity_cd": "0047",
+                  "project_no": "0047001",
+                  "project_name": "GRAND SUNRISE",
+                  "lot_no": "A-01",
+                  "debtor_acct": "GS-KPR-1",
+                  "customer_name": "BUDI SANTOSO",
+                  "total_terms": 1,
+                  "total_scheduled": 1000000000.0,
+                  "total_realized": 1000000000.0,
+                  "total_outstanding": 0.0,
+                  "total_cash_realized": 400000000.0,
+                  "total_cash_outstanding": 600000000.0,
+                  "schedules": [
+                    {
+                      "seq_no": 1,
+                      "descs": "KPR Bank BCA",
+                      "category": "KPR",
+                      "due_date": "2026-03-10",
+                      "total_amt": 1000000000.0,
+                      "allocation_amt": 1000000000.0,
+                      "bal_amt": 0.0,
+                      "cash_realized_amt": 400000000.0,
+                      "cash_bal_amt": 600000000.0,
+                      "bank_loan_flag": "Y",
+                      "financier_cd": "BANK BCA",
+                      "bank_cd": "BANK BCA",
+                      "financier_cd_raw": "BCA01",
+                      "status": "lunas",
+                      "realizations": {
+                        "allocations": [],
+                        "kpr_tranches": [
+                          {
+                            "seq": 1,
+                            "percen": 40.0,
+                            "due_date": "2026-03-15",
+                            "bill_no": "BL-001",
+                            "bill_date": "2026-03-01",
+                            "scheduled_amt": 400000000.0,
+                            "type": "Pencairan Bank KPR (BANK BCA)",
+                            "alloc_no": "LA-001",
+                            "alloc_date": "2026-03-20",
+                            "credit_date": "2026-03-20",
+                            "alloc_amt": 400000000.0,
+                            "bal_amt": 0.0,
+                            "is_disbursed": true,
+                            "bank_cd": "BANK BCA",
+                            "financier_cd": "BANK BCA",
+                            "bank_cd_raw": "BCA",
+                            "financier_cd_raw": "BCA01",
+                            "descs": "Tahap 1 Pondasi",
+                            "loan_bal_amt": 600000000.0
+                          },
+                          {
+                            "seq": 2,
+                            "percen": 60.0,
+                            "due_date": "2026-06-15",
+                            "bill_no": null,
+                            "bill_date": null,
+                            "scheduled_amt": 600000000.0,
+                            "type": "Pencairan Bank KPR (BANK BCA)",
+                            "alloc_no": null,
+                            "alloc_date": null,
+                            "credit_date": null,
+                            "alloc_amt": 0.0,
+                            "bal_amt": 600000000.0,
+                            "is_disbursed": false,
+                            "bank_cd": "BANK BCA",
+                            "financier_cd": "BANK BCA",
+                            "bank_cd_raw": null,
+                            "financier_cd_raw": "BCA01",
+                            "descs": "Pencairan Bank KPR",
+                            "loan_bal_amt": 600000000.0
+                          }
+                        ],
+                        "loan_bal_amt": 600000000.0
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
+        val parsed = moshi.adapter(SalesReportResponse::class.java).fromJson(rawJson)!!
+        val schedule = parsed.data.single().schedules.single()
+        val tranches = schedule.realizations?.kprTranches.orEmpty()
+
+        assertEquals(2, tranches.size)
+        assertEquals(40.0, tranches[0].percen ?: 0.0, 0.01)
+        assertEquals(true, tranches[0].effectiveIsDisbursed)
+        assertEquals(400_000_000.0, tranches[0].effectiveScheduledAmt, 0.01)
+        assertEquals(0.0, tranches[0].effectiveBalAmt, 0.01)
+        assertEquals("BL-001", tranches[0].billNo)
+
+        assertEquals(false, tranches[1].effectiveIsDisbursed)
+        assertEquals(600_000_000.0, tranches[1].effectiveScheduledAmt, 0.01)
+        assertEquals(600_000_000.0, tranches[1].effectiveBalAmt, 0.01)
+        assertEquals("BANK BCA", tranches[1].effectiveBankLabel)
+    }
+
+    @Test
+    fun monthlyTrendAttributesSalesByDueDateAndCashInByAllocationDate() {
+        val debtor = sampleDebtor(
+            debtorAcct = "GS1/CE09/1",
+            customerName = "DEKI SATRIAWAN, SH. MH.",
+            projectNo = "0047001",
+            projectName = "GRAND SUNRISE",
+            scheduled = 592_750_000.0,
+            realized = 592_750_000.0,
+            outstanding = 0.0,
+            schedules = listOf(
+                // May due date (5M), realized in June (alloc_date = 2026-06-09)
+                SalesScheduleDto(
+                    seqNo = 1,
+                    descs = "UANG TANDA JADI",
+                    category = "DP",
+                    dueDate = "2026-05-25",
+                    totalAmt = 5_000_000.0,
+                    allocationAmt = 5_000_000.0,
+                    balAmt = 0.0,
+                    cashRealizedAmt = 5_000_000.0,
+                    cashBalAmt = 0.0,
+                    status = "lunas",
+                    realizationDate = "2026-06-09",
+                    realizations = com.example.reporting_sales.data.remote.ScheduleRealizationsDto(
+                        allocations = listOf(
+                            com.example.reporting_sales.data.remote.AllocationItemDto(
+                                allocDate = "2026-06-09",
+                                creditDate = "2026-06-09",
+                                allocAmt = 5_000_000.0
+                            )
+                        )
+                    )
+                ),
+                // June due date (587.75M), realized in June (alloc_date = 2026-06-18)
+                SalesScheduleDto(
+                    seqNo = 2,
+                    descs = "DP LUNAS",
+                    category = "DP",
+                    dueDate = "2026-06-18",
+                    totalAmt = 587_750_000.0,
+                    allocationAmt = 587_750_000.0,
+                    balAmt = 0.0,
+                    cashRealizedAmt = 587_750_000.0,
+                    cashBalAmt = 0.0,
+                    status = "lunas",
+                    realizationDate = "2026-06-18",
+                    realizations = com.example.reporting_sales.data.remote.ScheduleRealizationsDto(
+                        allocations = listOf(
+                            com.example.reporting_sales.data.remote.AllocationItemDto(
+                                allocDate = "2026-06-18",
+                                creditDate = "2026-06-18",
+                                allocAmt = 587_750_000.0
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        val monthly = IfcaDashboardAggregator.buildMonthlyTrend(listOf(debtor), targetYear = 2026)
+        val may = monthly.first { it.monthNumber == 5 }
+        val june = monthly.first { it.monthNumber == 6 }
+
+        // May: Sales = 5.0M, P = 0, Cash In = 0
+        assertEquals(5.0, may.scheduledMillions, 0.001)
+        assertEquals(0.0, may.realizedMillions, 0.001)
+        assertEquals(0.0, may.cashRealizedMillions, 0.001)
+
+        // June: Sales = 587.75M, P = 592.75M, Cash In = 592.75M
+        assertEquals(587.75, june.scheduledMillions, 0.001)
+        assertEquals(592.75, june.realizedMillions, 0.001)
+        assertEquals(592.75, june.cashRealizedMillions, 0.001)
+    }
+
+    @Test
+    fun monthlyTrendSeparatesRealizedPByAllocDateAndCashInCByCreditDateAndKprTranches() {
+        val nonKprDifferentCreditMonth = sampleDebtor(
+            debtorAcct = "DB-NONKPR",
+            customerName = "NON KPR BUYER",
+            schedules = listOf(
+                SalesScheduleDto(
+                    seqNo = 1,
+                    descs = "Angsuran 1",
+                    category = "Installment",
+                    dueDate = "2026-04-10",
+                    totalAmt = 100_000_000.0,
+                    allocationAmt = 100_000_000.0,
+                    balAmt = 0.0,
+                    cashRealizedAmt = 100_000_000.0,
+                    cashBalAmt = 0.0,
+                    realizations = com.example.reporting_sales.data.remote.ScheduleRealizationsDto(
+                        allocations = listOf(
+                            com.example.reporting_sales.data.remote.AllocationItemDto(
+                                allocDate = "2026-05-05",
+                                creditDate = "2026-06-02",
+                                allocAmt = 100_000_000.0
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        val kprWithDisbursedAndPendingTranches = sampleDebtor(
+            debtorAcct = "DB-KPR",
+            customerName = "KPR BUYER",
+            schedules = listOf(
+                SalesScheduleDto(
+                    seqNo = 1,
+                    descs = "KPR Bank Mandiri",
+                    category = "KPR",
+                    bankLoanFlag = "Y",
+                    dueDate = "2026-04-15",
+                    totalAmt = 500_000_000.0,
+                    allocationAmt = 500_000_000.0,
+                    balAmt = 0.0,
+                    cashRealizedAmt = 200_000_000.0,
+                    cashBalAmt = 300_000_000.0,
+                    realizations = com.example.reporting_sales.data.remote.ScheduleRealizationsDto(
+                        allocations = listOf(
+                            com.example.reporting_sales.data.remote.AllocationItemDto(
+                                allocDate = "2026-04-20",
+                                creditDate = "2026-04-20",
+                                allocAmt = 500_000_000.0
+                            )
+                        ),
+                        kprTranches = listOf(
+                            com.example.reporting_sales.data.remote.KprTrancheDto(
+                                seq = 1,
+                                allocDate = "2026-07-10",
+                                creditDate = "2026-07-12",
+                                allocAmt = 200_000_000.0,
+                                isDisbursed = true
+                            ),
+                            com.example.reporting_sales.data.remote.KprTrancheDto(
+                                seq = 2,
+                                allocDate = null,
+                                creditDate = null,
+                                allocAmt = 0.0,
+                                isDisbursed = false
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        val kprPendingOnly = sampleDebtor(
+            debtorAcct = "DB-KPR-PENDING",
+            customerName = "KPR PENDING BUYER",
+            schedules = listOf(
+                SalesScheduleDto(
+                    seqNo = 1,
+                    descs = "KPR Bank BCA",
+                    category = "KPR",
+                    bankLoanFlag = "Y",
+                    dueDate = "2026-08-01",
+                    totalAmt = 300_000_000.0,
+                    allocationAmt = 300_000_000.0,
+                    balAmt = 0.0,
+                    cashRealizedAmt = 50_000_000.0, // stale summary must NOT be used when kprTranches is non-empty
+                    cashBalAmt = 300_000_000.0,
+                    realizations = com.example.reporting_sales.data.remote.ScheduleRealizationsDto(
+                        allocations = listOf(
+                            com.example.reporting_sales.data.remote.AllocationItemDto(
+                                allocDate = "2026-08-05",
+                                allocAmt = 300_000_000.0
+                            )
+                        ),
+                        kprTranches = listOf(
+                            com.example.reporting_sales.data.remote.KprTrancheDto(
+                                seq = 1,
+                                allocDate = null,
+                                creditDate = null,
+                                allocAmt = 0.0,
+                                isDisbursed = false
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        val monthly = IfcaDashboardAggregator.buildMonthlyTrend(
+            listOf(nonKprDifferentCreditMonth, kprWithDisbursedAndPendingTranches, kprPendingOnly),
+            targetYear = 2026
+        )
+
+        val apr = monthly.first { it.monthNumber == 4 }
+        val may = monthly.first { it.monthNumber == 5 }
+        val jun = monthly.first { it.monthNumber == 6 }
+        val jul = monthly.first { it.monthNumber == 7 }
+        val aug = monthly.first { it.monthNumber == 8 }
+
+        // April: Sales = 100M + 500M = 600M, P = 500M (KPR akad alloc_date), C = 0
+        assertEquals(600.0, apr.scheduledMillions, 0.001)
+        assertEquals(500.0, apr.realizedMillions, 0.001)
+        assertEquals(0.0, apr.cashRealizedMillions, 0.001)
+
+        // May: P = 100M (non-KPR alloc_date), C = 0
+        assertEquals(0.0, may.scheduledMillions, 0.001)
+        assertEquals(100.0, may.realizedMillions, 0.001)
+        assertEquals(0.0, may.cashRealizedMillions, 0.001)
+
+        // June: C = 100M (non-KPR credit_date)
+        assertEquals(0.0, jun.scheduledMillions, 0.001)
+        assertEquals(0.0, jun.realizedMillions, 0.001)
+        assertEquals(100.0, jun.cashRealizedMillions, 0.001)
+
+        // July: C = 200M (KPR tranche 1 alloc_date)
+        assertEquals(0.0, jul.scheduledMillions, 0.001)
+        assertEquals(0.0, jul.realizedMillions, 0.001)
+        assertEquals(200.0, jul.cashRealizedMillions, 0.001)
+
+        // August: Sales = 300M, P = 300M, C = 0 (pending tranche only, no fallback to cashRealizedAmt)
+        assertEquals(300.0, aug.scheduledMillions, 0.001)
+        assertEquals(300.0, aug.realizedMillions, 0.001)
+        assertEquals(0.0, aug.cashRealizedMillions, 0.001)
+
+        // Filtering by targetMonth = 6 returns only June data
+        val juneOnly = IfcaDashboardAggregator.buildMonthlyTrend(
+            listOf(nonKprDifferentCreditMonth, kprWithDisbursedAndPendingTranches, kprPendingOnly),
+            targetYear = 2026,
+            targetMonth = 6
+        )
+        assertEquals(0.0, juneOnly.first { it.monthNumber == 4 }.scheduledMillions, 0.001)
+        assertEquals(0.0, juneOnly.first { it.monthNumber == 5 }.realizedMillions, 0.001)
+        assertEquals(100.0, juneOnly.first { it.monthNumber == 6 }.cashRealizedMillions, 0.001)
+    }
+
+    @Test
+    fun filterSnapshotUsesPeriodAttributionForCrossMonthRealizations() {
+        val debtor = sampleDebtor(
+            debtorAcct = "GS1/CE09/1",
+            customerName = "DEKI SATRIAWAN",
+            projectNo = "0047001",
+            projectName = "GRAND SUNRISE",
+            scheduled = 592_750_000.0,
+            realized = 592_750_000.0,
+            outstanding = 0.0,
+            schedules = listOf(
+                SalesScheduleDto(
+                    seqNo = 1,
+                    category = "DP",
+                    dueDate = "2026-05-25",
+                    totalAmt = 5_000_000.0,
+                    allocationAmt = 5_000_000.0,
+                    balAmt = 0.0,
+                    cashRealizedAmt = 5_000_000.0,
+                    cashBalAmt = 0.0,
+                    realizations = com.example.reporting_sales.data.remote.ScheduleRealizationsDto(
+                        allocations = listOf(
+                            com.example.reporting_sales.data.remote.AllocationItemDto(
+                                allocDate = "2026-06-09",
+                                creditDate = "2026-06-09",
+                                allocAmt = 5_000_000.0
+                            )
+                        )
+                    )
+                ),
+                SalesScheduleDto(
+                    seqNo = 2,
+                    category = "DP",
+                    dueDate = "2026-06-18",
+                    totalAmt = 587_750_000.0,
+                    allocationAmt = 587_750_000.0,
+                    balAmt = 0.0,
+                    cashRealizedAmt = 587_750_000.0,
+                    cashBalAmt = 0.0,
+                    realizations = com.example.reporting_sales.data.remote.ScheduleRealizationsDto(
+                        allocations = listOf(
+                            com.example.reporting_sales.data.remote.AllocationItemDto(
+                                allocDate = "2026-06-18",
+                                creditDate = "2026-06-18",
+                                allocAmt = 587_750_000.0
+                            )
+                        )
+                    )
+                )
+            )
+        )
+        val header = SalesReportResponse(
+            status = "success",
+            summary = SalesReportSummary(
+                totalScheduled = 592_750_000.0,
+                totalRealized = 592_750_000.0,
+                totalCashRealized = 592_750_000.0
+            )
+        )
+
+        val (mayResp, _) = IfcaDashboardAggregator.filterSnapshotForFilterState(
+            header = header,
+            allDebtors = listOf(debtor),
+            snapshotYear = 2026,
+            filter = IfcaFilterState(year = 2026, month = 5)
+        )
+        assertEquals(5_000_000.0, mayResp.summary.totalScheduled, 0.01)
+        assertEquals(0.0, mayResp.summary.totalRealized, 0.01)
+        assertEquals(0.0, mayResp.summary.totalCashRealized, 0.01)
+
+        val (juneResp, _) = IfcaDashboardAggregator.filterSnapshotForFilterState(
+            header = header,
+            allDebtors = listOf(debtor),
+            snapshotYear = 2026,
+            filter = IfcaFilterState(year = 2026, month = 6)
+        )
+        assertEquals(587_750_000.0, juneResp.summary.totalScheduled, 0.01)
+        assertEquals(592_750_000.0, juneResp.summary.totalRealized, 0.01)
+        assertEquals(592_750_000.0, juneResp.summary.totalCashRealized, 0.01)
     }
 }

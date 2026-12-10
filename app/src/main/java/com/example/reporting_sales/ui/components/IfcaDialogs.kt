@@ -732,8 +732,11 @@ private fun ScheduleDetailCard(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        if (!schedule.financierCd.isNullOrBlank()) {
-                            val bankBadgeLabel = schedule.financierCd.trim().let { bank ->
+                        val resolvedScheduleBank = schedule.financierCd?.trim()?.takeIf { it.isNotBlank() }
+                            ?: schedule.bankCd?.trim()?.takeIf { it.isNotBlank() }
+                            ?: kprTranches.firstOrNull { !it.effectiveBankLabel.isNullOrBlank() }?.effectiveBankLabel
+                        if (!resolvedScheduleBank.isNullOrBlank()) {
+                            val bankBadgeLabel = resolvedScheduleBank.let { bank ->
                                 if (bank.startsWith("bank", ignoreCase = true)) bank else "Bank $bank"
                             }
                             Box(
@@ -936,7 +939,17 @@ private fun ScheduleDetailCard(
                     ) {
                         val countParts = buildList {
                             if (allocations.isNotEmpty()) add("${allocations.size} Payment Allocations")
-                            if (kprTranches.isNotEmpty()) add("${kprTranches.size} Mortgage Stages")
+                            if (kprTranches.isNotEmpty()) {
+                                val hasScheduleStageMeta = kprTranches.any {
+                                    it.scheduledAmt != null || it.isDisbursed != null
+                                }
+                                if (hasScheduleStageMeta) {
+                                    val disbursedCount = kprTranches.count { it.effectiveIsDisbursed }
+                                    add("$disbursedCount/${kprTranches.size} Mortgage Stages Disbursed")
+                                } else {
+                                    add("${kprTranches.size} Mortgage Stages")
+                                }
+                            }
                         }.joinToString(" • ")
                         Text(
                             text = if (expanded) "Hide details ($countParts)" else "View details ($countParts)",
@@ -1047,7 +1060,14 @@ private fun ScheduleDetailCard(
                             }
 
                             if (kprTranches.isNotEmpty()) {
-                                val totalKprAmt = kprTranches.sumOf { it.allocAmt }
+                                val totalDisbursedKpr = kprTranches.sumOf { it.allocAmt }
+                                val totalScheduledKpr = kprTranches.sumOf { it.effectiveScheduledAmt }
+                                val totalPendingKpr = kprTranches.sumOf { it.effectiveBalAmt }
+                                val disbursedStageCount = kprTranches.count { it.effectiveIsDisbursed }
+                                val hasStageScheduleMeta = kprTranches.any {
+                                    it.scheduledAmt != null || it.isDisbursed != null
+                                }
+
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -1066,7 +1086,7 @@ private fun ScheduleDetailCard(
                                                 modifier = Modifier.size(13.dp)
                                             )
                                             Text(
-                                                text = "BANK MORTGAGE DISBURSEMENTS (TRANCHES)",
+                                                text = "BANK MORTGAGE STAGES (KPR)",
                                                 color = TanriseColors.InfoBlue,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.ExtraBold,
@@ -1074,29 +1094,62 @@ private fun ScheduleDetailCard(
                                             )
                                         }
                                         Text(
-                                            text = IfcaDashboardAggregator.formatRupiah(totalKprAmt),
-                                            color = TanriseColors.InfoBlue,
+                                            text = IfcaDashboardAggregator.formatRupiah(totalDisbursedKpr),
+                                            color = if (totalDisbursedKpr > 0.0) TanriseColors.CashInGreenDark else TanriseColors.Danger,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                     }
                                     Text(
-                                        text = "Total Mortgage Disbursed: ${IfcaDashboardAggregator.formatRupiah(totalKprAmt)}",
+                                        text = if (hasStageScheduleMeta && (totalScheduledKpr > 0.0 || totalPendingKpr > 0.0)) {
+                                            "Disbursed $disbursedStageCount/${kprTranches.size} stages (${IfcaDashboardAggregator.formatRupiah(totalDisbursedKpr)} / ${IfcaDashboardAggregator.formatRupiah(totalScheduledKpr)}) • Pending: ${IfcaDashboardAggregator.formatRupiah(totalPendingKpr)}"
+                                        } else {
+                                            "Total Mortgage Disbursed: ${IfcaDashboardAggregator.formatRupiah(totalDisbursedKpr)}"
+                                        },
                                         color = TanriseColors.TextSecondary,
                                         fontSize = 10.sp
                                     )
                                 }
 
+                                val fallbackBankLabel = schedule.financierCd?.trim()?.takeIf { it.isNotBlank() }
+                                    ?: schedule.bankCd?.trim()?.takeIf { it.isNotBlank() }
                                 kprTranches.forEach { tranche ->
-                                    val bankLabel = tranche.bankCd?.takeIf { it.isNotBlank() }
-                                        ?: schedule.financierCd?.takeIf { it.isNotBlank() }
+                                    val bankLabel = tranche.effectiveBankLabel
+                                        ?: fallbackBankLabel
                                         ?: "Bank"
+                                    val isStageDisbursed = tranche.effectiveIsDisbursed
+                                    val stageScheduled = tranche.effectiveScheduledAmt
+                                    val stageRemaining = tranche.effectiveBalAmt
+                                    val isStagePartial = isStageDisbursed && stageRemaining > 0.0
+                                    val stageStatusLabel = when {
+                                        isStageDisbursed && stageRemaining <= 0.0 -> "Disbursed"
+                                        isStagePartial -> "Partial"
+                                        else -> "Pending"
+                                    }
+                                    val stageStatusColor = when {
+                                        isStageDisbursed && stageRemaining <= 0.0 -> TanriseColors.CashInGreenDark
+                                        isStagePartial -> TanriseColors.Amber
+                                        else -> TanriseColors.Danger
+                                    }
+                                    val stageStatusBg = when {
+                                        isStageDisbursed && stageRemaining <= 0.0 -> TanriseColors.CashInGreenBg
+                                        isStagePartial -> TanriseColors.AmberBg
+                                        else -> TanriseColors.DangerBg
+                                    }
+                                    val pctLabel = tranche.percen?.takeIf { it > 0.0 }?.let { pct ->
+                                        " (${IfcaDashboardAggregator.formatPercent(pct)})"
+                                    }.orEmpty()
+
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(10.dp))
                                             .background(Color.White)
-                                            .border(1.dp, Color(0xFFD5E2EE), RoundedCornerShape(10.dp))
+                                            .border(
+                                                width = 1.dp,
+                                                color = if (isStageDisbursed) Color(0xFFD5E2EE) else TanriseColors.Danger.copy(alpha = 0.28f),
+                                                shape = RoundedCornerShape(10.dp)
+                                            )
                                             .padding(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
@@ -1106,37 +1159,84 @@ private fun ScheduleDetailCard(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = "Stage ${tranche.seq} • $bankLabel",
+                                                text = "Stage ${tranche.seq}$pctLabel • $bankLabel",
                                                 color = TanriseColors.InfoBlue,
                                                 fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.weight(1f)
                                             )
-                                            Text(
-                                                text = IfcaDashboardAggregator.formatRupiah(tranche.allocAmt),
-                                                color = TanriseColors.InfoBlue,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.ExtraBold
-                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(stageStatusBg)
+                                                    .border(1.dp, stageStatusColor.copy(alpha = 0.25f), RoundedCornerShape(6.dp))
+                                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    text = stageStatusLabel,
+                                                    color = stageStatusColor,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.ExtraBold
+                                                )
+                                            }
                                         }
                                         HorizontalDivider(color = Color(0xFFEBF1F7))
-                                        DialogDetailRow(label = "Stage", value = "Stage ${tranche.seq}")
+                                        DialogDetailRow(label = "Stage", value = "Stage ${tranche.seq}$pctLabel")
                                         DialogDetailRow(label = "Bank", value = bankLabel)
+                                        if (tranche.scheduledAmt != null) {
+                                            DialogDetailRow(
+                                                label = "Scheduled Amount",
+                                                value = IfcaDashboardAggregator.formatRupiah(stageScheduled),
+                                                valueColor = TanriseColors.SalesBlueDark
+                                            )
+                                        }
+                                        if (!tranche.dueDate.isNullOrBlank()) {
+                                            DialogDetailRow(
+                                                label = "Estimate / Due Date",
+                                                value = IfcaDashboardAggregator.formatDateReadable(tranche.dueDate)
+                                            )
+                                        }
+                                        if (!tranche.billNo.isNullOrBlank() || !tranche.billDate.isNullOrBlank()) {
+                                            val billText = listOfNotNull(
+                                                tranche.billNo?.takeIf { it.isNotBlank() },
+                                                tranche.billDate?.takeIf { it.isNotBlank() }?.let {
+                                                    IfcaDashboardAggregator.formatDateReadable(it)
+                                                }
+                                            ).joinToString(" • ")
+                                            DialogDetailRow(label = "Bank Bill", value = billText)
+                                        }
                                         DialogDetailRow(
-                                            label = "Allocation / Doc No.",
-                                            value = tranche.allocNo?.takeIf { it.isNotBlank() } ?: "-"
+                                            label = "Disbursed Amount",
+                                            value = if (isStageDisbursed) {
+                                                IfcaDashboardAggregator.formatRupiah(tranche.allocAmt)
+                                            } else {
+                                                "Not Disbursed (Rp 0)"
+                                            },
+                                            valueColor = if (isStageDisbursed) TanriseColors.CashInGreenDark else TanriseColors.Danger
                                         )
-                                        DialogDetailRow(
-                                            label = "Disbursement Date",
-                                            value = IfcaDashboardAggregator.formatDateReadable(tranche.creditDate ?: tranche.allocDate)
-                                        )
+                                        if (tranche.balAmt != null || stageRemaining > 0.0) {
+                                            DialogDetailRow(
+                                                label = "Remaining Stage Balance",
+                                                value = IfcaDashboardAggregator.formatRupiah(stageRemaining),
+                                                valueColor = if (stageRemaining > 0.0) TanriseColors.Danger else TanriseColors.CashInGreenDark
+                                            )
+                                        }
+                                        if (isStageDisbursed || !tranche.allocNo.isNullOrBlank()) {
+                                            DialogDetailRow(
+                                                label = "Allocation / Doc No.",
+                                                value = tranche.allocNo?.takeIf { it.isNotBlank() } ?: "-"
+                                            )
+                                        }
+                                        if (isStageDisbursed || !(tranche.creditDate ?: tranche.allocDate).isNullOrBlank()) {
+                                            DialogDetailRow(
+                                                label = "Disbursement Date",
+                                                value = IfcaDashboardAggregator.formatDateReadable(tranche.creditDate ?: tranche.allocDate)
+                                            )
+                                        }
                                         DialogDetailRow(
                                             label = "Description",
                                             value = tranche.descs?.trim()?.takeIf { it.isNotBlank() } ?: "-"
-                                        )
-                                        DialogDetailRow(
-                                            label = "Disbursement Amount",
-                                            value = IfcaDashboardAggregator.formatRupiah(tranche.allocAmt),
-                                            valueColor = TanriseColors.InfoBlue
                                         )
                                         if (tranche.loanBalAmt != null) {
                                             DialogDetailRow(

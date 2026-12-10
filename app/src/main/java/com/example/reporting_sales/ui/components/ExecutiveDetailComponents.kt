@@ -362,11 +362,7 @@ internal fun buildProjectDeepDetailMetrics(
     } else {
         matchingAnalytics.sumOf { it.realized }
     }
-    val cashIn = if (projectDebtors.isNotEmpty()) {
-        projectDebtors.sumOf { it.totalCashRealized }
-    } else {
-        matchingAnalytics.sumOf { it.cashRealized }
-    }
+    val cashIn = realized
 
     val belumTerbayar = (sales - cashIn).coerceAtLeast(0.0)
     val rawOutstanding = if (projectDebtors.isNotEmpty()) {
@@ -497,8 +493,10 @@ internal fun buildProjectDeepDetailMetrics(
     val bankBreakdown = kprSchedules
         .groupBy { sched ->
             sched.financierCd?.trim()?.takeIf { it.isNotBlank() }
-                ?: sched.realizations?.kprTranches?.firstOrNull()?.bankCd?.trim()?.takeIf { it.isNotBlank() }
-                ?: "Bank / KPR"
+                ?: sched.bankCd?.trim()?.takeIf { it.isNotBlank() }
+                ?: sched.realizations?.kprTranches?.firstOrNull { !it.effectiveBankLabel.isNullOrBlank() }
+                    ?.effectiveBankLabel
+                ?: "BANK KPR"
         }
         .map { (bank, list) ->
             val tot = list.sumOf { it.totalAmt }
@@ -518,7 +516,7 @@ internal fun buildProjectDeepDetailMetrics(
         .groupBy { it.clusterName!!.trim() }
         .map { (cluster, list) ->
             val cSales = list.sumOf { it.totalScheduled }
-            val cCash = list.sumOf { it.totalCashRealized }
+            val cCash = list.sumOf { it.totalRealized }
             ClusterDetailMetric(
                 clusterName = cluster,
                 unitCount = list.size,
@@ -529,11 +527,19 @@ internal fun buildProjectDeepDetailMetrics(
         }
         .sortedByDescending { it.sales }
 
-    val monthlyActivity = IfcaDashboardAggregator.buildMonthlyTrend(projectDebtors)
-        .filter { it.scheduledMillions > 0.0 || it.cashRealizedMillions > 0.0 || it.termCount > 0 }
+    val monthlyActivity = IfcaDashboardAggregator.buildMonthlyTrend(
+        debtors = projectDebtors,
+        targetYear = state.filterState.year,
+        targetMonth = if (state.filterState.year != null) state.filterState.month else null
+    )
+        .filter {
+            it.scheduledMillions > 0.0 ||
+                it.realizedMillions > 0.0 ||
+                it.termCount > 0
+        }
 
     val sortedDebtors = projectDebtors.sortedWith(
-        compareByDescending<SalesDebtorDto> { (it.totalScheduled - it.totalCashRealized).coerceAtLeast(0.0) }
+        compareByDescending<SalesDebtorDto> { (it.totalScheduled - it.totalRealized).coerceAtLeast(0.0) }
             .thenByDescending { it.totalScheduled }
             .thenBy { it.customerName }
     )

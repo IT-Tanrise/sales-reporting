@@ -21,6 +21,7 @@ interface SalesApiService {
         @Query("status") status: String? = null,
         @Query("category") category: String? = null,
         @Query("search") search: String? = null,
+        @Query("include_schedules") includeSchedules: Int? = null,
         @Query("page") page: Int = 1,
         @Query("per_page") perPage: Int = 100
     ): SalesReportResponse

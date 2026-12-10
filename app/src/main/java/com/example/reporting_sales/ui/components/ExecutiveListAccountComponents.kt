@@ -496,16 +496,12 @@ private fun OwnerDebtorAccordionCard(
                         IfcaDashboardAggregator.formatRupiah(debtor.totalScheduled, concise = false)
                     )
                     OwnerDetailInfoRow(
-                        "Collected",
+                        "Cash In",
                         IfcaDashboardAggregator.formatRupiah(debtor.totalRealized, concise = false)
                     )
                     OwnerDetailInfoRow(
                         "Outstanding",
                         IfcaDashboardAggregator.formatRupiah(debtor.totalOutstanding, concise = false)
-                    )
-                    OwnerDetailInfoRow(
-                        "Cash In",
-                        IfcaDashboardAggregator.formatRupiah(debtor.totalCashRealized, concise = false)
                     )
                     OwnerDetailInfoRow("Installment Count", "${debtor.totalTerms} terms")
 
@@ -671,17 +667,12 @@ fun OwnerDebtorDetailPopup(
                                 IfcaDashboardAggregator.formatRupiah(debtor.totalScheduled, concise = false)
                             )
                             OwnerDetailInfoRow(
-                                "Collected",
+                                "Cash In",
                                 IfcaDashboardAggregator.formatRupiah(debtor.totalRealized, concise = false)
                             )
                             OwnerDetailInfoRow(
                                 "Outstanding",
                                 IfcaDashboardAggregator.formatRupiah(debtor.totalOutstanding, concise = false)
-                            )
-                            HorizontalDivider(color = TanriseColors.Border)
-                            OwnerDetailInfoRow(
-                                "Cash In",
-                                IfcaDashboardAggregator.formatRupiah(debtor.totalCashRealized, concise = false)
                             )
                         }
                     }

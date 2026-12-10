@@ -57,13 +57,11 @@ class FirebaseAuthInterceptor(
             }
         }.getOrNull()
 
-        val authenticatedRequest = if (!token.isNullOrBlank()) {
-            originalRequest.newBuilder()
-                .header("Authorization", "Bearer $token")
-                .build()
-        } else {
-            originalRequest
+        val requestBuilder = originalRequest.newBuilder()
+            .header("Accept", "application/json")
+        if (!token.isNullOrBlank()) {
+            requestBuilder.header("Authorization", "Bearer $token")
         }
-        return chain.proceed(authenticatedRequest)
+        return chain.proceed(requestBuilder.build())
     }
 }

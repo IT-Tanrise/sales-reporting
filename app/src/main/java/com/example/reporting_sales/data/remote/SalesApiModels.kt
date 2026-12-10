@@ -113,6 +113,8 @@ data class SalesScheduleDto(
     @Json(name = "cash_bal_amt") val cashBalAmt: Double = 0.0,
     @Json(name = "bank_loan_flag") val bankLoanFlag: String? = null,
     @Json(name = "financier_cd") val financierCd: String? = null,
+    @Json(name = "bank_cd") val bankCd: String? = null,
+    @Json(name = "financier_cd_raw") val financierCdRaw: String? = null,
     val status: String? = null,
     @Json(name = "realization_date") val realizationDate: String? = null,
     @Json(name = "credit_doc") val creditDoc: String? = null,
@@ -143,15 +145,38 @@ data class AllocationItemDto(
 @JsonClass(generateAdapter = true)
 data class KprTrancheDto(
     val seq: Int = 0,
+    val percen: Double? = null,
+    @Json(name = "due_date") val dueDate: String? = null,
+    @Json(name = "bill_no") val billNo: String? = null,
+    @Json(name = "bill_date") val billDate: String? = null,
+    @Json(name = "scheduled_amt") val scheduledAmt: Double? = null,
     val type: String? = null,
     @Json(name = "alloc_no") val allocNo: String? = null,
     @Json(name = "alloc_date") val allocDate: String? = null,
     @Json(name = "credit_date") val creditDate: String? = null,
     @Json(name = "alloc_amt") val allocAmt: Double = 0.0,
+    @Json(name = "bal_amt") val balAmt: Double? = null,
+    @Json(name = "is_disbursed") val isDisbursed: Boolean? = null,
     @Json(name = "bank_cd") val bankCd: String? = null,
+    @Json(name = "financier_cd") val financierCd: String? = null,
+    @Json(name = "bank_cd_raw") val bankCdRaw: String? = null,
+    @Json(name = "financier_cd_raw") val financierCdRaw: String? = null,
     val descs: String? = null,
     @Json(name = "loan_bal_amt") val loanBalAmt: Double? = null
-)
+) {
+    val effectiveScheduledAmt: Double
+        get() = scheduledAmt ?: allocAmt
+
+    val effectiveBalAmt: Double
+        get() = balAmt ?: (effectiveScheduledAmt - allocAmt).coerceAtLeast(0.0)
+
+    val effectiveIsDisbursed: Boolean
+        get() = isDisbursed ?: (allocAmt > 0.0)
+
+    val effectiveBankLabel: String?
+        get() = bankCd?.trim()?.takeIf { it.isNotBlank() }
+            ?: financierCd?.trim()?.takeIf { it.isNotBlank() }
+}
 
 @JsonClass(generateAdapter = true)
 data class SalesFiltersResponse(

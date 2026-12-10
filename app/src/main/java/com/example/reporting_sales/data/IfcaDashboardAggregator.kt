@@ -6,6 +6,7 @@ import com.example.reporting_sales.data.remote.SalesDebtorDto
 import com.example.reporting_sales.data.remote.SalesReportMeta
 import com.example.reporting_sales.data.remote.SalesReportResponse
 import com.example.reporting_sales.data.remote.SalesReportSummary
+import com.example.reporting_sales.data.remote.SalesScheduleDto
 import com.example.reporting_sales.data.remote.StatusBreakdownDto
 import com.example.reporting_sales.ui.theme.TanriseColors
 import java.util.Locale
@@ -91,22 +92,87 @@ object IfcaDashboardAggregator {
         }
 
         val afterSchedules = if (needsScheduleFilter) {
+            val periodYear = filter.year
+            val periodMonth = if (filter.year != null) filter.month else null
+            val hasPeriodFilter = needsYearFilter || needsMonthFilter
+
             afterEntityAndProject.mapNotNull { debtor ->
-                val matchingSchedules = debtor.schedules.filter { sched ->
-                    val yearOk = !needsYearFilter || extractYear(sched.dueDate) == filter.year
-                    val monthOk = !needsMonthFilter || extractMonth(sched.dueDate) == filter.month
+                var totalScheduled = 0.0
+                var totalRealized = 0.0
+                var totalOutstanding = 0.0
+                var totalCashRealized = 0.0
+                var totalCashOutstanding = 0.0
+                val matchingSchedules = mutableListOf<SalesScheduleDto>()
+
+                debtor.schedules.forEach { sched ->
                     val catOk = !needsCategoryFilter ||
                         sched.category?.trim().equals(filter.category?.trim(), ignoreCase = true)
-                    yearOk && monthOk && catOk
+                    if (!catOk) return@forEach
+
+                    if (hasPeriodFilter) {
+                        val dueMatches = matchesPeriod(sched.dueDate, periodYear, periodMonth)
+                        val periodTotalAmt = if (dueMatches) sched.totalAmt else 0.0
+                        val periodBalAmt = if (dueMatches) sched.balAmt else 0.0
+                        val periodCashBal = if (dueMatches) sched.cashBalAmt else 0.0
+
+                        val allocations = sched.realizations?.allocations.orEmpty()
+                        val kprTranches = sched.realizations?.kprTranches.orEmpty()
+
+                        val periodAllocAmt = if (allocations.isNotEmpty()) {
+                            allocations.sumOf { al ->
+                                val dateStr = al.allocDate?.takeIf { it.isNotBlank() }
+                                    ?: al.creditDate?.takeIf { it.isNotBlank() }
+                                if (matchesPeriod(dateStr, periodYear, periodMonth)) al.allocAmt else 0.0
+                            }
+                        } else {
+                            if (dueMatches) sched.allocationAmt else 0.0
+                        }
+
+                        val periodCashRealized = if (isKprSchedule(sched)) {
+                            if (kprTranches.isNotEmpty()) {
+                                kprTranches.sumOf { tr ->
+                                    val dateStr = tr.allocDate?.takeIf { it.isNotBlank() }
+                                        ?: tr.creditDate?.takeIf { it.isNotBlank() }
+                                    if (matchesPeriod(dateStr, periodYear, periodMonth)) tr.allocAmt else 0.0
+                                }
+                            } else {
+                                if (dueMatches) sched.cashRealizedAmt else 0.0
+                            }
+                        } else {
+                            if (allocations.isNotEmpty()) {
+                                allocations.sumOf { al ->
+                                    val dateStr = al.creditDate?.takeIf { it.isNotBlank() }
+                                        ?: al.allocDate?.takeIf { it.isNotBlank() }
+                                    if (matchesPeriod(dateStr, periodYear, periodMonth)) al.allocAmt else 0.0
+                                }
+                            } else {
+                                if (dueMatches) sched.cashRealizedAmt else 0.0
+                            }
+                        }
+
+                        if (periodTotalAmt == 0.0 && periodAllocAmt == 0.0 && periodCashRealized == 0.0) {
+                            return@forEach
+                        }
+
+                        matchingSchedules.add(sched)
+                        totalScheduled += periodTotalAmt
+                        totalRealized += periodAllocAmt
+                        totalOutstanding += periodBalAmt
+                        totalCashRealized += periodCashRealized
+                        totalCashOutstanding += periodCashBal
+                    } else {
+                        matchingSchedules.add(sched)
+                        totalScheduled += sched.totalAmt
+                        totalRealized += sched.allocationAmt
+                        totalOutstanding += sched.balAmt
+                        totalCashRealized += sched.cashRealizedAmt
+                        totalCashOutstanding += sched.cashBalAmt
+                    }
                 }
+
                 if (matchingSchedules.isEmpty()) {
                     null
                 } else {
-                    val totalScheduled = matchingSchedules.sumOf { it.totalAmt }
-                    val totalRealized = matchingSchedules.sumOf { it.allocationAmt }
-                    val totalOutstanding = matchingSchedules.sumOf { it.balAmt }
-                    val totalCashRealized = matchingSchedules.sumOf { it.cashRealizedAmt }
-                    val totalCashOutstanding = matchingSchedules.sumOf { it.cashBalAmt }
                     val collectionRate = if (totalScheduled > 0.0) {
                         (totalRealized / totalScheduled) * 100.0
                     } else {
@@ -412,39 +478,132 @@ object IfcaDashboardAggregator {
             .sortedByDescending { it.scheduled }
     }
 
-    fun buildMonthlyTrend(debtors: List<SalesDebtorDto>): List<MonthlyCollectionPoint> {
-        val schedulesByMonth = debtors
-            .flatMap { it.schedules }
-            .mapNotNull { sched ->
-                val month = extractMonth(sched.dueDate) ?: return@mapNotNull null
-                month to sched
+    fun buildMonthlyTrend(
+        debtors: List<SalesDebtorDto>,
+        targetYear: Int? = null,
+        targetMonth: Int? = null
+    ): List<MonthlyCollectionPoint> {
+        val scheduledByMonth = DoubleArray(13)
+        val realizedByMonth = DoubleArray(13)
+        val cashRealizedByMonth = DoubleArray(13)
+        val termCountByMonth = IntArray(13)
+
+        fun resolveTargetMonth(dateStr: String?): Int? {
+            val month = extractMonth(dateStr) ?: return null
+            if (targetYear != null) {
+                val yr = extractYear(dateStr) ?: return null
+                if (yr != targetYear) return null
             }
-            .groupBy({ it.first }, { it.second })
+            if (targetMonth != null && month != targetMonth) return null
+            return month
+        }
+
+        debtors.forEach { debtor ->
+            debtor.schedules.forEach { sched ->
+                // 1. Jadwal / Sales (total_amt) -> attributed strictly by due_date
+                val dueMonth = resolveTargetMonth(sched.dueDate)
+                if (dueMonth != null) {
+                    scheduledByMonth[dueMonth] += sched.totalAmt
+                    termCountByMonth[dueMonth] += 1
+                }
+
+                val allocations = sched.realizations?.allocations.orEmpty()
+                val kprTranches = sched.realizations?.kprTranches.orEmpty()
+                val isKpr = isKprSchedule(sched)
+
+                // 2. Realisasi P (Piutang) -> SUM(al.alloc_amt) by al.alloc_date ?? al.credit_date
+                //    (fallback to sched.allocation_amt via due_date ONLY when allocations is empty)
+                if (allocations.isNotEmpty()) {
+                    allocations.forEach { alloc ->
+                        val dateStr = alloc.allocDate?.takeIf { it.isNotBlank() }
+                            ?: alloc.creditDate?.takeIf { it.isNotBlank() }
+                        val month = resolveTargetMonth(dateStr)
+                        if (month != null) {
+                            realizedByMonth[month] += alloc.allocAmt
+                        }
+                    }
+                } else if (sched.allocationAmt != 0.0 && dueMonth != null) {
+                    realizedByMonth[dueMonth] += sched.allocationAmt
+                }
+
+                // 3. Realisasi C (Cash In):
+                //    - KPR: SUM(tr.alloc_amt) from kpr_tranches[] by tr.alloc_date ?? tr.credit_date
+                //      (fallback to sched.cash_realized_amt via due_date only if kpr_tranches is empty)
+                //    - Non-KPR: SUM(al.alloc_amt) from allocations[] by al.credit_date ?? al.alloc_date
+                //      (fallback to sched.cash_realized_amt via due_date only if allocations is empty)
+                if (isKpr) {
+                    if (kprTranches.isNotEmpty()) {
+                        kprTranches.forEach { tranche ->
+                            val dateStr = tranche.allocDate?.takeIf { it.isNotBlank() }
+                                ?: tranche.creditDate?.takeIf { it.isNotBlank() }
+                            val month = resolveTargetMonth(dateStr)
+                            if (month != null) {
+                                cashRealizedByMonth[month] += tranche.allocAmt
+                            }
+                        }
+                    } else if (sched.cashRealizedAmt != 0.0) {
+                        if (dueMonth != null) {
+                            cashRealizedByMonth[dueMonth] += sched.cashRealizedAmt
+                        }
+                    }
+                } else {
+                    if (allocations.isNotEmpty()) {
+                        allocations.forEach { alloc ->
+                            val dateStr = alloc.creditDate?.takeIf { it.isNotBlank() }
+                                ?: alloc.allocDate?.takeIf { it.isNotBlank() }
+                            val month = resolveTargetMonth(dateStr)
+                            if (month != null) {
+                                cashRealizedByMonth[month] += alloc.allocAmt
+                            }
+                        }
+                    } else if (sched.cashRealizedAmt != 0.0) {
+                        if (dueMonth != null) {
+                            cashRealizedByMonth[dueMonth] += sched.cashRealizedAmt
+                        }
+                    }
+                }
+            }
+        }
 
         return monthLabels.map { (mNum, label) ->
-            val list = schedulesByMonth[mNum].orEmpty()
-            val schedMillions = list.sumOf { it.totalAmt } / 1_000_000.0
-            val realMillions = list.sumOf { it.allocationAmt } / 1_000_000.0
-            val cashRealMillions = list.sumOf { it.cashRealizedAmt } / 1_000_000.0
             MonthlyCollectionPoint(
                 monthNumber = mNum,
                 label = label,
-                scheduledMillions = schedMillions,
-                realizedMillions = realMillions,
-                termCount = list.size,
-                cashRealizedMillions = cashRealMillions
+                scheduledMillions = scheduledByMonth[mNum] / 1_000_000.0,
+                realizedMillions = realizedByMonth[mNum] / 1_000_000.0,
+                termCount = termCountByMonth[mNum],
+                cashRealizedMillions = cashRealizedByMonth[mNum] / 1_000_000.0
             )
         }
     }
 
+    private fun isKprSchedule(sched: SalesScheduleDto): Boolean {
+        val kprTranches = sched.realizations?.kprTranches.orEmpty()
+        return sched.bankLoanFlag.equals("Y", ignoreCase = true) ||
+            sched.category.equals("KPR", ignoreCase = true) ||
+            kprTranches.isNotEmpty() ||
+            (sched.descs?.contains("KPR", ignoreCase = true) == true) ||
+            (sched.descs?.contains("KPA", ignoreCase = true) == true)
+    }
+
+    private fun matchesPeriod(dateStr: String?, targetYear: Int?, targetMonth: Int?): Boolean {
+        if (targetYear == null && targetMonth == null) return true
+        val yr = extractYear(dateStr) ?: return false
+        val mo = extractMonth(dateStr) ?: return false
+        if (targetYear != null && yr != targetYear) return false
+        return targetMonth == null || mo == targetMonth
+    }
+
     private fun extractYear(dateStr: String?): Int? {
-        if (dateStr.isNullOrBlank() || dateStr.length < 4) return null
-        return dateStr.substring(0, 4).toIntOrNull()
+        val trimmed = dateStr?.trim().orEmpty()
+        if (trimmed.length < 4) return null
+        return trimmed.substring(0, 4).toIntOrNull()
     }
 
     private fun extractMonth(dateStr: String?): Int? {
-        if (dateStr.isNullOrBlank() || dateStr.length < 7) return null
-        val part = dateStr.substring(5, 7).toIntOrNull() ?: return null
+        val trimmed = dateStr?.trim().orEmpty()
+        if (trimmed.length < 7) return null
+        val part = trimmed.substring(5, 7).toIntOrNull() ?: return null
         return part.takeIf { it in 1..12 }
     }
 

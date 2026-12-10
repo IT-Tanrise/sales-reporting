@@ -421,15 +421,16 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
                 )
         }
 
-        val resolvedStock = allowedBreakdowns
-            .mapNotNull { it.effectiveStock }
-            .takeIf { it.isNotEmpty() }
-            ?.sum()
-            ?: if (!filterState.entityCd.isNullOrBlank() || !filterState.projectNo.isNullOrBlank()) {
-                page1.summary.effectiveTotalStock
-            } else {
-                null
-            }
+        val hasSpecificBuOrProject = !filterState.entityCd.isNullOrBlank() || !filterState.projectNo.isNullOrBlank()
+        val resolvedStock = if (hasSpecificBuOrProject) {
+            page1.summary.effectiveTotalStock
+                ?: allowedBreakdowns.mapNotNull { it.effectiveStock }.takeIf { it.isNotEmpty() }?.sum()
+        } else {
+            allowedBreakdowns
+                .mapNotNull { it.effectiveStock }
+                .takeIf { it.isNotEmpty() }
+                ?.sum()
+        }
 
         val distinctCustomers = allowedDebtors
             .map { d ->
@@ -549,7 +550,11 @@ class IfcaDashboardViewModel(application: Application) : AndroidViewModel(applic
             )
         }
         val categoryAnalytics = IfcaDashboardAggregator.buildCategoryAnalytics(allowedDebtors)
-        val monthlyTrend = IfcaDashboardAggregator.buildMonthlyTrend(allowedDebtors)
+        val monthlyTrend = IfcaDashboardAggregator.buildMonthlyTrend(
+            debtors = allowedDebtors,
+            targetYear = filterState.year,
+            targetMonth = if (filterState.year != null) filterState.month else null
+        )
         val wibLabel = lastSyncedLocalAtEpochMs?.let { IfcaLocalCacheStore.formatWibTimestamp(it) }
         val allowedUnitTotal = if (isLoadingPages && allowedBreakdowns.isNotEmpty()) {
             summary.totalUnits

@@ -102,10 +102,16 @@ class IfcaRepository(
     suspend fun fetchPageWithDevFallback(
         filter: IfcaFilterState,
         page: Int,
-        perPage: Int = 100
+        perPage: Int = 100,
+        includeSchedules: Boolean = true
     ): SalesReportResponse = withContext(Dispatchers.IO) {
         try {
-            fetchPage(filter = filter, page = page, perPage = perPage)
+            fetchPage(
+                filter = filter,
+                page = page,
+                perPage = perPage,
+                includeSchedules = includeSchedules
+            )
         } catch (ce: CancellationException) {
             throw ce
         } catch (primaryError: Throwable) {
@@ -127,7 +133,12 @@ class IfcaRepository(
 
             try {
                 activeBaseUrl = fallbackNormalized
-                fetchPage(filter = filter, page = page, perPage = perPage)
+                fetchPage(
+                    filter = filter,
+                    page = page,
+                    perPage = perPage,
+                    includeSchedules = includeSchedules
+                )
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Throwable) {
@@ -140,7 +151,8 @@ class IfcaRepository(
     suspend fun fetchPage(
         filter: IfcaFilterState,
         page: Int,
-        perPage: Int = 100
+        perPage: Int = 100,
+        includeSchedules: Boolean = true
     ): SalesReportResponse = withContext(Dispatchers.IO) {
         val api = getApiService()
         api.getSalesReport(
@@ -150,6 +162,7 @@ class IfcaRepository(
             projectNo = filter.projectNo,
             status = filter.status,
             category = filter.category,
+            includeSchedules = if (includeSchedules) 1 else 0,
             page = page,
             perPage = perPage
         )
@@ -160,6 +173,7 @@ class IfcaRepository(
         startPage: Int,
         lastPage: Int,
         perPage: Int = 100,
+        includeSchedules: Boolean = true,
         onBatchLoaded: suspend (loadedPageCount: Int, accumulatedBatch: List<SalesDebtorDto>) -> Unit
     ) = withContext(Dispatchers.IO) {
         if (startPage > lastPage) return@withContext
@@ -173,6 +187,7 @@ class IfcaRepository(
                 projectNo = filter.projectNo,
                 status = filter.status,
                 category = filter.category,
+                includeSchedules = if (includeSchedules) 1 else 0,
                 page = pageNum,
                 perPage = perPage
             )
