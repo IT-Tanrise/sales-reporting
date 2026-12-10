@@ -168,6 +168,16 @@ private fun currentYmdDate(): String {
     return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 }
 
+private fun normalizeBuBaseKey(raw: String): String {
+    return raw
+        .replace(Regex("\\([^)]*\\)"), " ")
+        .replace(Regex("(?i)\\b(pt|cv|tbk|persero)\\b\\.?"), " ")
+        .replace(Regex("[^A-Za-z0-9]"), " ")
+        .trim()
+        .replace(Regex("\\s+"), " ")
+        .uppercase(Locale.US)
+}
+
 internal fun buildBuDetailOptions(state: IfcaDashboardUiState): List<BuDetailOption> {
     val activeFilterCd = state.filterState.entityCd?.trim()?.takeIf { it.isNotBlank() }
     val entities = state.allEntities.ifEmpty { state.filterOptions.entities }
@@ -217,11 +227,35 @@ internal fun buildBuDetailOptions(state: IfcaDashboardUiState): List<BuDetailOpt
         )
     }
 
-    return optionsMap.values.sortedWith(
+    val sorted = optionsMap.values.sortedWith(
         compareByDescending<BuDetailOption> { it.hasLoadedData }
             .thenByDescending { it.scheduled }
             .thenBy { it.entityName }
     )
+
+    val loadedBaseKeys = sorted
+        .filter { it.hasLoadedData }
+        .map { normalizeBuBaseKey(it.entityName) }
+        .filter { it.isNotBlank() }
+        .toSet()
+    val loadedPhotoIds = sorted
+        .filter { it.hasLoadedData }
+        .mapNotNull { resolveBuPhotoRes(it.entityCd, it.entityName, it.logoHint) }
+        .toSet()
+
+    val seenUnloadedBaseKeys = mutableSetOf<String>()
+    return sorted.filter { bu ->
+        if (bu.hasLoadedData) {
+            true
+        } else {
+            val baseKey = normalizeBuBaseKey(bu.entityName)
+            val photoId = resolveBuPhotoRes(bu.entityCd, bu.entityName, bu.logoHint)
+            val duplicatesLoaded = (baseKey.isNotBlank() && baseKey in loadedBaseKeys) ||
+                (photoId != null && photoId in loadedPhotoIds)
+            val duplicatesUnloaded = baseKey.isNotBlank() && !seenUnloadedBaseKeys.add(baseKey)
+            !duplicatesLoaded && !duplicatesUnloaded
+        }
+    }
 }
 
 internal fun buildProjectDetailOptions(
@@ -1457,6 +1491,8 @@ private fun DetailInventoryTopCard(metrics: ProjectDeepDetailMetrics) {
         GlassSurfaceCard(
             modifier = Modifier.weight(1f),
             cornerRadius = 20.dp,
+            containerColor = Color(0xFFECFDF5),
+            borderColor = Color(0xFFD1FAE5),
             contentPadding = PaddingValues(14.dp)
         ) {
             Row(
@@ -1467,13 +1503,13 @@ private fun DetailInventoryTopCard(metrics: ProjectDeepDetailMetrics) {
                     modifier = Modifier
                         .size(28.dp)
                         .clip(RoundedCornerShape(9.dp))
-                        .background(TanriseColors.TealTint),
+                        .background(Color(0xFFD1FAE5)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.HomeWork,
                         contentDescription = null,
-                        tint = TanriseColors.TealDark,
+                        tint = Color(0xFF0F766E),
                         modifier = Modifier.size(15.dp)
                     )
                 }
@@ -1490,7 +1526,7 @@ private fun DetailInventoryTopCard(metrics: ProjectDeepDetailMetrics) {
 
             Text(
                 text = "${metrics.unitCount} units",
-                color = TanriseColors.TealDeepest,
+                color = Color(0xFF0F766E),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1
@@ -1510,6 +1546,8 @@ private fun DetailInventoryTopCard(metrics: ProjectDeepDetailMetrics) {
         GlassSurfaceCard(
             modifier = Modifier.weight(1f),
             cornerRadius = 20.dp,
+            containerColor = Color(0xFFECFDF5),
+            borderColor = Color(0xFFD1FAE5),
             contentPadding = PaddingValues(14.dp)
         ) {
             Row(
@@ -1520,13 +1558,13 @@ private fun DetailInventoryTopCard(metrics: ProjectDeepDetailMetrics) {
                     modifier = Modifier
                         .size(28.dp)
                         .clip(RoundedCornerShape(9.dp))
-                        .background(TanriseColors.AmberBg),
+                        .background(Color(0xFFD1FAE5)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Inventory2,
                         contentDescription = null,
-                        tint = TanriseColors.Amber,
+                        tint = Color(0xFF0F766E),
                         modifier = Modifier.size(15.dp)
                     )
                 }
@@ -1543,7 +1581,7 @@ private fun DetailInventoryTopCard(metrics: ProjectDeepDetailMetrics) {
 
             Text(
                 text = metrics.stockCount?.let { "$it units" } ?: "—",
-                color = TanriseColors.TextPrimary,
+                color = Color(0xFF0F766E),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1

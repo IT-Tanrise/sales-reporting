@@ -181,22 +181,28 @@ fun GlassSurfaceCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 24.dp,
     alpha: Float = 0.86f,
+    containerColor: Color? = null,
+    borderColor: Color? = null,
     contentPadding: PaddingValues = PaddingValues(18.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(cornerRadius),
-        color = Color.White.copy(alpha = alpha),
-        border = BorderStroke(
-            width = 1.dp,
-            brush = Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.95f),
-                    TanriseColors.SoftMintBorder.copy(alpha = 0.85f)
+        color = containerColor ?: Color.White.copy(alpha = alpha),
+        border = if (borderColor != null) {
+            BorderStroke(1.dp, borderColor)
+        } else {
+            BorderStroke(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.95f),
+                        TanriseColors.SoftMintBorder.copy(alpha = 0.85f)
+                    )
                 )
             )
-        ),
+        },
         shadowElevation = 4.dp
     ) {
         Column(

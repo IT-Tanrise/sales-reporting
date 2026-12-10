@@ -77,6 +77,7 @@ import com.example.reporting_sales.data.remote.ProjectOptionDto
 import com.example.reporting_sales.data.remote.SalesReportSummary
 import com.example.reporting_sales.ui.theme.Reporting_salesTheme
 import com.example.reporting_sales.ui.theme.TanriseColors
+import com.example.reporting_sales.ui.theme.TealBright
 import kotlin.math.ceil
 
 private val SectionProjectColors = listOf(
@@ -225,7 +226,7 @@ internal fun ReportSummaryCards(
             .padding(horizontal = 18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // CARD 1: SALES (Soft Blue Hero Card + Cash In Soft Green progress)
+        // CARD 1: SALES (Tanrise Logo Teal Theme Hero Card)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
@@ -238,9 +239,9 @@ internal fun ReportSummaryCards(
                     .background(
                         Brush.linearGradient(
                             colors = listOf(
-                                TanriseColors.SalesBlueDeep,
-                                TanriseColors.SalesBlueDark,
-                                TanriseColors.SalesBlue
+                                TanriseColors.TealPrimary, // #0B7066 (Logo base)
+                                TealBright,                // #149B8E (Logo mid)
+                                TanriseColors.TealSoft     // #78C7BF (Logo peak)
                             )
                         )
                     )
@@ -248,8 +249,8 @@ internal fun ReportSummaryCards(
                         width = 1.dp,
                         brush = Brush.linearGradient(
                             listOf(
-                                TanriseColors.SalesBlueSoft.copy(alpha = 0.85f),
-                                Color(0x55FFFFFF)
+                                TanriseColors.TealSoft.copy(alpha = 0.90f),
+                                Color(0x66FFFFFF)
                             )
                         ),
                         shape = RoundedCornerShape(22.dp)
@@ -259,7 +260,7 @@ internal fun ReportSummaryCards(
                     val w = size.width
                     val h = size.height
                     drawCircle(
-                        color = Color(0x1EFFFFFF),
+                        color = Color(0x22FFFFFF),
                         radius = h * 0.65f,
                         center = Offset(w * 0.92f, h * 0.2f)
                     )
@@ -295,7 +296,7 @@ internal fun ReportSummaryCards(
                             }
                             Text(
                                 text = "SALES",
-                                color = Color(0xFFE0EEFF),
+                                color = TanriseColors.TealTint,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.8.sp
@@ -304,8 +305,8 @@ internal fun ReportSummaryCards(
 
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = Color(0x28FFFFFF),
-                            border = BorderStroke(1.dp, Color(0x55FFFFFF))
+                            color = Color(0x45053832),
+                            border = BorderStroke(1.dp, Color(0x66FFFFFF))
                         ) {
                             Text(
                                 text = if (summary.totalUnits > 0) {
@@ -338,7 +339,7 @@ internal fun ReportSummaryCards(
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0x33FFFFFF))
+                            .background(Color(0x36FFFFFF))
                     ) {
                         if (cashInRatio > 0f) {
                             Box(
@@ -346,14 +347,7 @@ internal fun ReportSummaryCards(
                                     .fillMaxWidth(cashInRatio)
                                     .height(6.dp)
                                     .clip(RoundedCornerShape(5.dp))
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(
-                                                TanriseColors.CashInGreenSoft,
-                                                TanriseColors.CashInGreen
-                                            )
-                                        )
-                                    )
+                                    .background(Color.White)
                             )
                         }
                     }
@@ -362,7 +356,7 @@ internal fun ReportSummaryCards(
 
                     Text(
                         text = "Cash In ${IfcaDashboardAggregator.formatRupiah(cashInAmount, concise = true)} (${IfcaDashboardAggregator.formatPercent(cashInRate)}) • Outstanding ${IfcaDashboardAggregator.formatRupiah(outstandingAmount, concise = true)}",
-                        color = Color(0xFFE0EEFF),
+                        color = TanriseColors.TealTint,
                         fontSize = 11.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -376,10 +370,12 @@ internal fun ReportSummaryCards(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // UNITS SOLD
+            // UNITS SOLD (Soft Pastel Mint: #ECFDF5 bg, #D1FAE5 icon box, #0F766E text & icon)
             GlassSurfaceCard(
                 modifier = Modifier.weight(1f),
                 cornerRadius = 20.dp,
+                containerColor = Color(0xFFECFDF5),
+                borderColor = Color(0xFFD1FAE5),
                 contentPadding = PaddingValues(14.dp)
             ) {
                 Row(
@@ -390,13 +386,13 @@ internal fun ReportSummaryCards(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(RoundedCornerShape(9.dp))
-                            .background(TanriseColors.SalesBlueBg),
+                            .background(Color(0xFFD1FAE5)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.HomeWork,
                             contentDescription = null,
-                            tint = TanriseColors.SalesBlueDark,
+                            tint = Color(0xFF0F766E),
                             modifier = Modifier.size(15.dp)
                         )
                     }
@@ -413,7 +409,7 @@ internal fun ReportSummaryCards(
 
                 Text(
                     text = "${summary.totalUnits} units",
-                    color = TanriseColors.SalesBlueDeep,
+                    color = Color(0xFF0F766E),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1
@@ -430,10 +426,12 @@ internal fun ReportSummaryCards(
                 )
             }
 
-            // STOCK
+            // STOCK (Soft Pastel Mint: #ECFDF5 bg, #D1FAE5 icon box, #0F766E text & icon)
             GlassSurfaceCard(
                 modifier = Modifier.weight(1f),
                 cornerRadius = 20.dp,
+                containerColor = Color(0xFFECFDF5),
+                borderColor = Color(0xFFD1FAE5),
                 contentPadding = PaddingValues(14.dp)
             ) {
                 Row(
@@ -444,13 +442,13 @@ internal fun ReportSummaryCards(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(RoundedCornerShape(9.dp))
-                            .background(TanriseColors.CashInGreenBg),
+                            .background(Color(0xFFD1FAE5)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Inventory2,
                             contentDescription = null,
-                            tint = TanriseColors.CashInGreenDark,
+                            tint = Color(0xFF0F766E),
                             modifier = Modifier.size(15.dp)
                         )
                     }
@@ -467,7 +465,7 @@ internal fun ReportSummaryCards(
 
                 Text(
                     text = summary.totalStock?.let { "$it units" } ?: "—",
-                    color = TanriseColors.TextPrimary,
+                    color = Color(0xFF0F766E),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1

@@ -261,14 +261,31 @@ fun AppTopNameHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (!subtitle.isNullOrBlank()) {
+            Text(
+                text = "Property Reporting System",
+                color = TanriseColors.TextSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Light,
+                letterSpacing = 0.2.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (!subtitle.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(99.dp),
+                color = TanriseColors.TealTint,
+                border = BorderStroke(1.dp, TanriseColors.SoftMintBorder)
+            ) {
                 Text(
                     text = subtitle,
-                    color = TanriseColors.TealPrimary,
-                    fontSize = 11.sp,
+                    color = TanriseColors.TealDark,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
         }

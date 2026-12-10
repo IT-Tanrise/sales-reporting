@@ -145,7 +145,7 @@ fun IfcaExecutiveHeader(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "PRES",
+                                text = "MyLife Tanrise",
                                 color = TanriseColors.TextPrimary,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 17.sp,

@@ -220,7 +220,7 @@ fun LoginScreen(
                     }
 
                     Text(
-                        text = "PRES",
+                        text = "MyLife Tanrise",
                         color = TanriseColors.TealDeepest,
                         fontSize = 28.sp,
                         fontWeight = FontWeight.ExtraBold,

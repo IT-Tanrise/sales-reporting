@@ -1173,15 +1173,16 @@ fun ExecutiveAccountTab(
                         ) {
                             Column {
                                 Text(
-                                    text = "PRES",
+                                    text = "MyLife Tanrise",
                                     color = TanriseColors.TextPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
                                 Text(
-                                    text = "Executive Sales Reporting Portal",
+                                    text = "Property Reporting System",
                                     color = TanriseColors.TextSecondary,
-                                    fontSize = 11.sp
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Light
                                 )
                             }
                             Image(
